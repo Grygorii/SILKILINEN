@@ -3,7 +3,7 @@
 // Served at https://www.silkilinen.com/feed/google.xml. Submit this URL once
 // in Merchant Center → Products → Feeds → "Scheduled fetch". Google then
 // re-fetches on its own schedule. This route reuses the public /api/products
-// list (the same source as sitemap.ts) and caches it for an hour.
+// catalogue and caches it for ten minutes.
 //
 // We emit one <item> per sellable variant (colour × size) sharing a
 // g:item_group_id so Google treats them as variants of one product. Products
@@ -19,7 +19,7 @@ const BASE = brand.url;
 const API = process.env.NEXT_PUBLIC_API_URL;
 const FETCH_TIMEOUT_MS = 8000;
 
-type Variant = { sku?: string; colour?: string; size?: string; stockLevel?: number };
+type Variant = { _id?: string; colour?: string; size?: string; stockLevel?: number };
 type Image = { url?: string; isPrimary?: boolean; associatedColour?: string };
 type Product = {
   _id: string;
@@ -133,7 +133,7 @@ async function getProducts(): Promise<Product[]> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-    const res = await fetch(`${API}/api/products`, {
+    const res = await fetch(`${API}/api/products?full=true`, {
       next: { revalidate: 600 },
       signal: controller.signal,
     });
@@ -155,6 +155,7 @@ function buildItem(
     availability: 'in_stock' | 'out_of_stock';
     imageLink: string;
     groupId?: string;
+    variantId?: string;
     /** Human category name for g:product_type; falls back to the slug. */
     categoryLabel?: string;
   },
@@ -168,7 +169,7 @@ function buildItem(
 
   const colour = opts.colour || p.colorName || p.colours?.[0] || deriveColourFromName(p.name);
   const size = opts.size || p.sizes?.[0];
-  const link = `${BASE}${productPath(p)}`;
+  const link = `${BASE}${productPath(p)}${opts.variantId ? `?variant=${encodeURIComponent(opts.variantId)}` : ''}`;
 
   // Up to 10 extra images (Google's cap), skipping the main one and anything
   // in a format Merchant can't ingest.
@@ -214,19 +215,22 @@ function itemsForProduct(p: Product, labelBySlug: Record<string, string> = {}): 
 
   const variants = (p.variants || []).filter(v => v.colour || v.size);
   if (variants.length > 0) {
-    return variants.map((v, i) => {
-      const inStock = (Number(v.stockLevel) || 0) > 0;
-      const id = (v.sku && v.sku.trim()) || `${p._id}-${i}`;
-      return buildItem(p, {
-        id,
-        colour: v.colour,
-        size: v.size,
-        availability: inStock ? 'in_stock' : 'out_of_stock',
-        imageLink: imageForColour(p, v.colour),
-        groupId: p._id,
-        categoryLabel: labelBySlug[String(p.category || '')] || '',
-      });
-    });
+    // The earliest variant keeps the ID the single-item feed already used.
+    // Include the product ID in new IDs because colour siblings can share SKUs
+    // and copied products can also share variant IDs.
+    const legacyVariant = variants.filter(v => v._id)
+      .sort((a, b) => String(a._id).localeCompare(String(b._id)))[0] || variants[0];
+    const grouped = variants.length > 1;
+    return variants.map((v, i) => buildItem(p, {
+      id: v === legacyVariant ? p._id : `${p._id}-${v._id || i}`,
+      colour: v.colour?.trim(),
+      size: v.size?.trim(),
+      availability: (Number(v.stockLevel) || 0) > 0 ? 'in_stock' : 'out_of_stock',
+      imageLink: imageForColour(p, v.colour),
+      groupId: grouped ? p._id : undefined,
+      variantId: grouped ? v._id : undefined,
+      categoryLabel: labelBySlug[String(p.category || '')] || '',
+    }));
   }
 
   const inStock = p.inStock ?? (Number(p.totalStock) || 0) > 0;

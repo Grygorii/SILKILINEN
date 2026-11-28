@@ -10,7 +10,7 @@ const SystemState = require('../models/SystemState');
 const KEY = 'faqItems';
 
 const DEFAULT_FAQ = [
-  { q: 'What materials do you use?', a: 'We use 100% mulberry silk and premium linen in all our pieces. Our silk is OEKO-TEX certified, free from harmful substances, and sourced from responsible suppliers. Each piece is made in small batches to maintain quality.' },
+  { q: 'What materials do you use?', a: 'Our collections feature mulberry silk and European linen. Check each product page for its fabric, silk weight and care details.' },
   { q: 'How do I find my size?', a: 'We offer XS–XXL in most styles. Our size guide (linked on each product page) includes bust, waist, and hip measurements. If you are between sizes, we recommend sizing up for a relaxed fit or sizing down for a closer silhouette. Feel free to contact us and we can advise based on your measurements.' },
   { q: 'How should I care for silk garments?', a: 'Hand wash in cold water with a gentle detergent, or dry-clean. Never wring — gently press out excess water and lay flat or hang to dry away from direct sunlight. Iron on the lowest setting while slightly damp, on the reverse side. Specific care instructions are included on each product label.' },
   { q: 'Do you ship worldwide?', a: 'Yes. We ship from Donegal, Ireland to most countries. Standard international shipping typically takes 7–14 business days. Expedited options are available at checkout. Customs duties and import taxes for international orders are the responsibility of the recipient.' },
@@ -18,7 +18,7 @@ const DEFAULT_FAQ = [
   { q: 'Can I exchange an item for a different size?', a: 'We don’t offer direct exchanges at this time. Return the item within 14 days of delivery for a full refund, then place a new order for the size or colour you’d like — contact us first and we’ll help reserve your preferred piece where we can.' },
   { q: 'How long does it take to process my order?', a: 'All orders are carefully prepared and dispatched within 1–2 business days of payment. During busy periods (sale events, gifting seasons) this may take a little longer. You will receive a shipping confirmation with tracking as soon as your order leaves us.' },
   { q: 'Do you offer gift wrapping?', a: 'All orders are packaged in our signature tissue-wrapped box with a ribbon — suitable for gifting. If you would like a personal note included, add a message in the order notes at checkout.' },
-  { q: 'Is your silk ethically sourced?', a: 'We work only with certified suppliers who meet OEKO-TEX Standard 100 requirements. Our production runs in small batches to minimise waste. We are committed to transparency and are happy to answer any questions about our supply chain.' },
+  { q: 'Where can I find sourcing details?', a: 'For sourcing or certification details about a specific piece, email hello@silkilinen.com with the product name.' },
   { q: 'Do you have an Etsy shop?', a: 'We do — our Etsy shop is where we first built our customer community. All reviews shown on this site are from verified Etsy purchases. You can now also order directly here for the same quality with faster fulfilment.' },
   { q: 'I have a question not listed here. How can I contact you?', a: 'Reach us via email or the chat button in the bottom-right corner of this page. We aim to respond within one business day.' },
 ];

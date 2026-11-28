@@ -11,7 +11,7 @@ const CONTENT = [
   { key: 'banner_message_3', type: 'text', section: 'banner', label: 'Banner Message 3', order: 3,
     value: 'An Irish silk & linen brand, based in Donegal' },
   { key: 'banner_message_4', type: 'text', section: 'banner', label: 'Banner Message 4', order: 4,
-    value: 'All silk is <strong>OEKO-TEX certified</strong> — gentle on skin' },
+    value: 'Silk weight listed on every product page' },
 
   // ── Homepage Hero ────────────────────────────────────
   { key: 'homepage_hero_image', type: 'image', section: 'homepage', label: 'Hero Image', order: 1, value: '/hero.png' },

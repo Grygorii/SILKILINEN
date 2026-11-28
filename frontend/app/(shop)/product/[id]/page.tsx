@@ -134,8 +134,11 @@ function getStorySnippet(description?: string): { text: string; truncated: boole
   return { text: d.slice(0, 180) + '…', truncated: true };
 }
 
-export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function ProductPage({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ variant?: string | string[] }>;
+}) {
+  const [{ id }, { variant }] = await Promise.all([params, searchParams]);
   const locale = await getLocale();
   const copy = getDictionary(locale);
   const product = await getProduct(id, locale);
@@ -166,6 +169,10 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
 
   const total = product.totalStock ?? product.stockLevel ?? null;
   const outOfStock = total === 0;
+  const selectedVariant = typeof variant === 'string'
+    ? product.variants?.find((row: { _id?: string }) => row._id === variant)
+    : undefined;
+  const selectedVariantOutOfStock = selectedVariant && (Number(selectedVariant.stockLevel) || 0) <= 0;
   // Asked before the row is drawn, by the same rule the panel uses to decide
   // whether to render: an accordion labelled "Fabric & care" that opens onto
   // nothing is worse than no row at all.
@@ -187,12 +194,19 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   // as long as the cache held.
   const showNew = Boolean(product.isNewArrival ?? product.isNew);
 
-  const galleryImages = product.images?.length > 0
+  const allImages = product.images?.length > 0
     ? product.images
     : product.image
       ? [{ url: product.image, alt: product.name }]
       : [];
 
+  type GalleryImage = { url: string; alt?: string; isPrimary?: boolean; associatedColour?: string; order?: number };
+  const variantImage = selectedVariant?.colour && allImages.find((img: GalleryImage) =>
+    img.associatedColour?.toLowerCase() === String(selectedVariant.colour).toLowerCase());
+  const galleryImages: GalleryImage[] = variantImage
+    ? [variantImage, ...allImages.filter((img: GalleryImage) => img !== variantImage)]
+        .map((img: GalleryImage) => ({ ...img, isPrimary: img === variantImage }))
+    : allImages;
   const snippet = getStorySnippet(product.description);
 
   const jsonLd = {
@@ -207,17 +221,17 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     // Apparel attributes — also published authoritatively in /feed/google.xml,
     // but emitting the valid schema.org props here helps free listings and
     // rich results. Each is omitted when the product lacks the data.
-    ...(product.colorName || product.colours?.[0] ? { color: product.colorName || product.colours[0] } : {}),
-    ...(Array.isArray(product.sizes) && product.sizes.length ? { size: product.sizes } : {}),
+    color: selectedVariant?.colour || product.colorName || product.colours?.[0],
+    size: selectedVariant?.size || (product.sizes?.length ? product.sizes : undefined),
     ...(product.materialComposition ? { material: product.materialComposition } : {}),
     offers: {
       '@type': 'Offer',
       priceCurrency: 'EUR',
       price: Number(product.price).toFixed(2),
-      availability: outOfStock
+      availability: outOfStock || selectedVariantOutOfStock
         ? 'https://schema.org/OutOfStock'
         : 'https://schema.org/InStock',
-      url: localeUrl(locale, productPath({ slug: product.slug, _id: id })),
+      url: localeUrl(locale, productPath({ slug: product.slug, _id: id }) + (selectedVariant ? `?variant=${encodeURIComponent(selectedVariant._id)}` : '')),
       // GSC merchant-listing audit flagged these two as missing. Both are
       // policy-level (not per-product) so we always emit them.
       shippingDetails: shippingDetails,
@@ -299,8 +313,9 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
 
 
         <ProductSelectionProvider
-          defaultColour={product.colours?.[0] ?? ''}
-          defaultSize={product.sizes?.length === 1 ? product.sizes[0] : ''}
+          key={selectedVariant?._id}
+          defaultColour={selectedVariant?.colour || product.colours?.[0] || ''}
+          defaultSize={selectedVariant?.size || (product.sizes?.length === 1 ? product.sizes[0] : '')}
         >
           <div className={styles.inner}>
             {/* Gallery */}

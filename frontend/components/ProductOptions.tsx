@@ -254,7 +254,7 @@ export default function ProductOptions({ colours, colourHexMap, colorName, color
               return (
                 <OptionPill
                   key={size}
-                  selected={!soldOut && selectedSize === size}
+                  selected={selectedSize === size}
                   disabled={soldOut}
                   onSelect={() => setSelectedSize(selectedSize === size ? '' : size)}
                   ariaLabel={soldOut ? `${copy.size} ${size} — ${copy.soldOut}` : `${copy.size} ${size}`}

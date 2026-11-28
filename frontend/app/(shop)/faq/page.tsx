@@ -27,7 +27,7 @@ async function getFaqs(): Promise<Faq[]> {
 const FALLBACK_FAQS = [
   {
     q: 'What materials do you use?',
-    a: 'We use 100% mulberry silk and premium linen in all our pieces. Our silk is OEKO-TEX certified, free from harmful substances, and sourced from responsible suppliers.',
+    a: 'Our collections feature mulberry silk and European linen. Check each product page for its fabric, silk weight and care details.',
   },
   {
     q: 'How do I find my size?',
@@ -58,8 +58,8 @@ const FALLBACK_FAQS = [
     a: 'All orders are packaged in our signature tissue-wrapped box with a ribbon — suitable for gifting. If you would like a personal note included, add a message in the order notes at checkout.',
   },
   {
-    q: 'Is your silk ethically sourced?',
-    a: 'We work only with certified suppliers who meet OEKO-TEX Standard 100 requirements. We keep our collections small to minimise waste. We are committed to transparency and are happy to answer any questions about our supply chain.',
+    q: 'Where can I find sourcing details?',
+    a: 'For sourcing or certification details about a specific piece, email hello@silkilinen.com with the product name.',
   },
   {
     q: 'Do you have an Etsy shop?',

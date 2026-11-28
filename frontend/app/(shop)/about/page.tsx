@@ -55,9 +55,9 @@ export default async function AboutPage() {
 
         <div className={styles.valuesGrid}>
           {[
-            { title: 'Natural fibres only', body: 'Every piece is made from Mulberry silk or European linen — nothing synthetic, nothing treated with harsh chemicals.' },
+            { title: 'Natural fabrics', body: 'Our collections feature mulberry silk and European linen. Each product page lists its fabric and care details.' },
             { title: 'Small collections', body: 'We keep each collection small and considered, so nothing is wasted and every piece earns its place.' },
-            { title: 'OEKO-TEX certified', body: 'Our silks are certified safe for skin contact, free from harmful substances.' },
+            { title: 'Silk weight', body: 'We list the momme weight of our silk so you can compare the fabrics across the collection.' },
             // "Designed in Ireland" is the specific, verified version of what this
             // card used to say vaguely. Sabreena designs the pieces in Donegal, and
             // that stays true of a piece manufactured abroad — which is exactly why
