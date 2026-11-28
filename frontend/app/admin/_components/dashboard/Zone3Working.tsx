@@ -14,6 +14,7 @@ type TrafficSource = {
   conversionPercent: number | null;
   percentOfTraffic: number | null;
   attributedOrders?: number;
+  revenue?: number;
 };
 type BestConverting = {
   productId: string; productName: string; imageUrl: string | null;
@@ -29,12 +30,25 @@ type Zone3Data = {
   topCities30d:             GeoCity[];
   bestConvertingProduct30d: BestConverting;
   showConversion:           boolean;
-  attribution?: { summary: { orders: number; netRevenueEUR: number; linkedOrders: number; unlinkedOrders: number }; orders: { id: string; orderNumber: string; totalEUR: number; sourceLabel: string; basis: string; linkTo: string }[] };
+  attribution?: {
+    summary: { orders: number; netRevenueEUR: number; linkedOrders: number; unlinkedOrders: number };
+    quality?: { minimumConversionBrowsers?: number };
+    orders: { id: string; orderNumber: string; createdAt?: string; totalEUR: number; sourceLabel: string; firstBrowserSourceLabel?: string; basis: string; linkTo: string }[];
+  };
 };
 
 function fmtCents(cents: number) {
   return `€${(cents / 100).toFixed(2)}`;
 }
+
+const orderDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'Europe/Dublin' });
+const sourceEvidence: Record<string, string> = {
+  first_observed_browser_source: 'Source on first tracked visit',
+  recorded_order_source: 'Source saved with the order',
+  browser_not_observed_in_window: 'Browser activity unavailable for this period',
+  missing_link: 'Source could not be assigned',
+  manual_order: 'Manual order',
+};
 
 export default function Zone3Working({ data }: { data: Zone3Data }) {
   const router = useRouter();
@@ -47,9 +61,15 @@ export default function Zone3Working({ data }: { data: Zone3Data }) {
       {data.attribution && <div style={{ padding: 16, marginBottom: 20, background: 'var(--admin-bg)', fontSize: 13, lineHeight: 1.8 }}>
         <strong>{data.attribution.summary.orders} purchases · €{data.attribution.summary.netRevenueEUR.toFixed(2)} net order value (30 days)</strong><br />
         {data.attribution.summary.linkedOrders} orders linked to browsers; {data.attribution.summary.unlinkedOrders} website orders unlinked.
-        {data.attribution.summary.unlinkedOrders > 0 && <> Source conversion is <strong>unknown, not 0%</strong>. Historical default “direct” is not proof of acquisition.</>}
-        <details style={{ marginTop: 8 }}><summary style={{ cursor: 'pointer' }}>Where each order came from</summary>
-          {data.attribution.orders.map(order => <p key={order.id}><a href={order.linkTo}>{order.orderNumber}</a> · €{order.totalEUR.toFixed(2)} · {order.sourceLabel} <span style={{ color: 'var(--admin-ink-muted)' }}>({order.basis.replaceAll('_', ' ')})</span></p>)}
+        {data.attribution.summary.unlinkedOrders > 0 && <>  Those orders still count toward paid orders and net sales.</>}
+        <details style={{ marginTop: 8 }}><summary style={{ cursor: 'pointer' }}>Order source details</summary>
+          {data.attribution.orders.map(order => <p key={order.id}>
+            {order.createdAt && <time dateTime={order.createdAt} className={styles.orderDate}>{orderDate.format(new Date(order.createdAt))} · </time>}
+            <a href={order.linkTo}>{order.orderNumber || 'View order'}</a> · €{order.totalEUR.toFixed(2)} · {order.sourceLabel}
+            <span className={styles.orderDate}> · {sourceEvidence[order.basis] || 'Source evidence unavailable'}
+              {order.firstBrowserSourceLabel && ' · First tracked as ' + order.firstBrowserSourceLabel}
+            </span>
+          </p>)}
         </details>
       </div>}
       <div className={styles.grid}>
@@ -102,46 +122,36 @@ export default function Zone3Working({ data }: { data: Zone3Data }) {
 
         {/* Right column: traffic sources + best converting */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {/* Traffic sources */}
           <div>
-            <p style={{ fontSize: 10, letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--admin-ink-muted)', marginBottom: 12 }}>
-              Observed sources (30 days)
-            </p>
+            <p className={styles.sectionLabel}>Traffic and orders by source (30 days)</p>
             {topTrafficSources30d.length === 0 ? (
-              <p style={{ fontSize: 13, color: 'var(--admin-ink-muted)', fontStyle: 'italic' }}>
-                Traffic sources will appear here as customers visit.
-              </p>
+              <p className={styles.empty}>Source data will appear as visits or paid orders are recorded.</p>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-                <div style={{ display: 'flex', gap: 12, padding: '4px 0 8px', fontSize: 10, color: 'var(--admin-ink-muted)', letterSpacing: '0.5px' }}>
-                  <span style={{ flex: 1 }} />
-                  <span style={{ width: 56, textAlign: 'right' }}>% traffic</span>
-                  {showConversion && <span style={{ width: 56, textAlign: 'right' }}>conv.</span>}
+              <>
+                <div className={styles.tableWrap}>
+                  <table className={styles.sourceTable} aria-label="Traffic and paid orders by source">
+                    <thead><tr>
+                      <th scope="col">Source</th>
+                      <th scope="col">Browsers</th>
+                      <th scope="col">Paid orders</th>
+                      <th scope="col">Net sales</th>
+                      {showConversion && <th scope="col">Conversion</th>}
+                    </tr></thead>
+                    <tbody>{topTrafficSources30d.map(row => (
+                      <tr key={row.source}>
+                        <th scope="row">{row.source === 'unknown' ? 'Source unassigned' : row.displayLabel}</th>
+                        <td>{row.visitors}{row.percentOfTraffic != null && <small>{row.percentOfTraffic.toFixed(1)}%</small>}</td>
+                        <td>{row.attributedOrders ?? '—'}</td>
+                        <td>{row.revenue == null ? '—' : fmtCents(row.revenue)}</td>
+                        {showConversion && <td>{row.conversionPercent == null ? '—' : row.conversionPercent.toFixed(1) + '%'}</td>}
+                      </tr>
+                    ))}</tbody>
+                  </table>
                 </div>
-                {topTrafficSources30d.map(s => (
-                  <div
-                    key={s.source}
-                    style={{
-                      display:       'flex',
-                      alignItems:    'center',
-                      gap:            12,
-                      padding:       '10px 0',
-                      borderBottom:  '1px solid var(--admin-line)',
-                      fontSize:       13,
-                    }}
-                  >
-                    <span style={{ flex: 1, color: 'var(--admin-ink)' }}>{s.displayLabel}</span>
-                    <span style={{ width: 56, textAlign: 'right', color: 'var(--admin-ink-muted)', fontSize: 12 }}>
-                      {s.percentOfTraffic != null ? `${s.percentOfTraffic.toFixed(1)}%` : '—'}
-                    </span>
-                    {showConversion && (
-                      <span style={{ width: 56, textAlign: 'right', color: 'var(--admin-ink-muted)', fontSize: 12 }}>
-                        {s.conversionPercent != null ? `${s.conversionPercent.toFixed(1)}%` : 'Unknown'}
-                      </span>
-                    )}
-                  </div>
-                ))}
-              </div>
+                {showConversion && <p className={styles.tableNote}>
+                  Conversion needs at least {data.attribution?.quality?.minimumConversionBrowsers ?? 20} tracked browsers for the source and a matching browser for every website order in the period. A rate is also withheld when checkout and first-visit sources differ for that row.
+                </p>}
+              </>
             )}
           </div>
 

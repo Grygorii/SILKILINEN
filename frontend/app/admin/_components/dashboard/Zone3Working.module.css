@@ -1,9 +1,25 @@
 .grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
 }
 
 @media (max-width: 1024px) {
-  .grid { grid-template-columns: 1fr; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+.sectionLabel { margin-bottom: 10px; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--admin-ink-muted); }
+.empty, .tableNote { color: var(--admin-ink-muted); font-size: 12px; line-height: 1.5; }
+.tableNote { margin-top: 8px; }
+.tableWrap { overflow-x: auto; }
+.sourceTable { width: 100%; min-width: 395px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sourceTable :is(th, td) { border-bottom: 1px solid var(--admin-line); padding: 8px 5px; text-align: right; vertical-align: middle; }
+.sourceTable th:first-child { text-align: left; padding-left: 0; }
+.sourceTable :is(th, td):last-child { padding-right: 0; }
+.sourceTable thead th { white-space: nowrap; font-size: 11px; color: var(--admin-ink-muted); font-weight: 500; }
+.sourceTable th[scope='row'] { color: var(--admin-ink); font-weight: 500; overflow-wrap: anywhere; }
+.sourceTable td { white-space: nowrap; }
+.sourceTable small { display: block; margin-top: 2px; font-size: 10px; color: var(--admin-ink-muted); }
+.sourceTable tbody td:nth-child(3) { font-weight: 600; color: var(--admin-ink); }
+.orderDate { color: var(--admin-ink-muted); }

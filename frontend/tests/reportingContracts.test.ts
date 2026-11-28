@@ -6,8 +6,14 @@ const source=(path:string)=>readFileSync(path,'utf8');
 const input={search:'',referrer:'',pathname:'/shop',hostname:'www.silkilinen.com'};
 const store=()=>{const values=new Map<string,string>();return{getItem:(key:string)=>values.get(key)||null,setItem:(key:string,value:string)=>{values.set(key,value)}}};
 describe('reporting UI contracts',()=>{
- it('shows missing purchase rate as unknown',()=>{const p=source('app/admin/_components/dashboard/FunnelPanel.tsx');expect(p).toContain('Purchase conversion: unknown');expect(p).toContain('stage.progressed');expect(p).not.toContain('% of visitors bought');});
- it('shows order-level source evidence',()=>{const p=source('app/admin/_components/dashboard/Zone3Working.tsx');expect(p).toContain('unknown, not 0%');expect(p).toContain('Where each order came from');});
+ it('shows missing purchase rate as unknown',()=>{const p=source('app/admin/_components/dashboard/FunnelPanel.tsx');expect(p).toContain('Purchase conversion unavailable');expect(p).toContain('stage.progressed');expect(p).not.toContain('% of visitors bought');});
+ it('shows paid order counts and net sales separately from conversion rates',()=>{
+   const panel=source('app/admin/_components/dashboard/Zone3Working.tsx');
+   expect(panel).toContain('Order source details');
+   expect(panel).toContain('row.attributedOrders');
+   expect(panel).toContain('fmtCents(row.revenue)');
+   expect(panel).toContain('firstBrowserSourceLabel');
+ });
  it('shows comparison windows and percentage-point CTR changes',()=>{const p=source('app/admin/_components/dashboard/SearchPerformancePanel.tsx');expect(p).toContain('previousRange.startDate');expect(p).toContain('percentage points');expect(p).toContain('not a fixed page rank');});
  it('marks historical strategies and loads current evidence',()=>{const p=source('app/admin/growth/page.tsx');expect(p).toContain('Historical strategy');expect(p).toContain('90 * 86400000');expect(p).toContain('<EvidencePanel');});
  it('loads Hermes specifically',()=>{expect(source('app/admin/seo/page.tsx')).toContain('/api/admin/growth?agent=hermes');});

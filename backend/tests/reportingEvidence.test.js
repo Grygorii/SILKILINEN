@@ -24,6 +24,29 @@ describe('order ledger and honest attribution', () => {
     expect(e.summary).toMatchObject({linkedOrders:1,unlinkedOrders:0,conversionPercent:5});
     expect(e.sources[0]).toMatchObject({source:'google',buyers:1,conversionPercent:5});expect(e.stage.purchased.size).toBe(1);
   });
+  it('credits a named checkout source when the first browser source is unclassified', () => {
+    const e = build({
+      visits: [
+        ...Array.from({ length: 20 }, (_, i) => visit('direct-' + i, 1, { source: 'direct' })),
+        ...Array.from({ length: 20 }, (_, i) => visit('chat-' + i, 1, { source: 'chatgpt.com' })),
+      ],
+      orders: [order('direct-0', 10, { total: 102.19, attribution: { source: 'chatgpt.com' } })],
+    });
+    expect(e.orders[0]).toMatchObject({
+      linked: true, source: 'chatgpt.com', sourceLabel: 'ChatGPT', basis: 'recorded_order_source',
+      firstBrowserSourceLabel: 'Direct / unclassified',
+    });
+    expect(e.summary).toMatchObject({ orders: 1, linkedOrders: 1, sourceKnownOrders: 1, conversionPercent: 2.5 });
+    expect(e.sources.find(s => s.source === 'chatgpt.com')).toMatchObject({ visitors: 20, attributedOrders: 1, revenue: 10219, conversionPercent: null });
+    expect(e.sources.find(s => s.source === 'direct')).toMatchObject({ visitors: 20, attributedOrders: 0, conversionPercent: null });
+  });
+  it('keeps a named first visit as the order source when checkout records another named source', () => {
+    const e = build({
+      visits: [visit('one', 1, { source: 'google' })],
+      orders: [order('one', 10, { attribution: { source: 'chatgpt.com' } })],
+    });
+    expect(e.orders[0]).toMatchObject({ source: 'google', basis: 'first_observed_browser_source' });
+  });
   it('counts one buyer once despite repeat orders and later source changes',()=>{
     const e=build({visits:[visit('one'),visit('one',3,{source:'direct'})],orders:[order('one'),order('one',11)]});
     expect(e.sources[0]).toMatchObject({source:'google',visitors:1,buyers:1,attributedOrders:2});expect(e.sources.some(s=>s.source==='direct')).toBe(false);

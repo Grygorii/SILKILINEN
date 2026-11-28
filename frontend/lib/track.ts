@@ -1,4 +1,5 @@
 import { isBrowserExcludedFromAnalytics, isExcludedFromAnalytics } from './analyticsExclude';
+import { classifyAcquisition } from './acquisition';
 import {
   ANALYTICS_SESSION_STORAGE_KEY,
   clearAnalyticsPersistence,
@@ -58,21 +59,8 @@ function getUtm(search: string) {
   };
 }
 
-function getSource(search: string, referrer: string | null): string {
-  const utmSource = new URLSearchParams(search).get('utm_source');
-  if (utmSource) return utmSource.toLowerCase();
-  if (referrer) {
-    const r = referrer.toLowerCase();
-    if (r.includes('instagram.com'))                         return 'instagram';
-    if (r.includes('facebook.com') || r.includes('fb.com')) return 'facebook';
-    if (r.includes('pinterest.com'))                         return 'pinterest';
-    if (r.includes('tiktok.com'))                            return 'tiktok';
-    if (r.includes('google.com'))                            return 'google';
-    if (r.includes('twitter.com') || r.includes('t.co') || r.includes('x.com')) return 'twitter';
-    if (r.includes('silkilinen.com'))                        return 'direct';
-    return 'referral';
-  }
-  return 'direct';
+function getSource(search: string, referrer: string | null) {
+  return classifyAcquisition({ search, referrer: referrer || '', hostname: window.location.hostname }).source;
 }
 
 function detectDevice(): 'mobile' | 'tablet' | 'desktop' {

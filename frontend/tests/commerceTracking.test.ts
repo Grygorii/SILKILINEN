@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { readCheckoutAttribution } from '../lib/checkoutAttribution';
+import { classifyAcquisition, captureAcquisition } from '../lib/acquisition';
 import { rememberConfirmation, confirmationCredentials } from '../lib/purchaseConfirmation';
 const source = (file: string) => readFileSync(file, 'utf8');
 const memory = () => { const values = new Map<string, string>(); return { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => { values.set(k,v); } }; };
@@ -9,6 +10,17 @@ describe('checkout reporting without changing payment inputs', () => {
   it('reads the same storage keys written by UTMCapture', () => {
     const store = memory(); store.setItem('attr_source','google'); store.setItem('attr_medium','organic'); store.setItem('attr_landing','/journal/packing');
     expect(readCheckoutAttribution(store)).toEqual({ source:'google', medium:'organic', landingPage:'/journal/packing' });
+  });
+  it('classifies regional search and named referrals consistently for visits and checkout', () => {
+    const entry = { search: '', pathname: '/shop', hostname: 'www.silkilinen.com', referrer: 'https://www.google.co.uk/search?q=example' };
+    const storage = memory();
+    captureAcquisition(storage, entry);
+    expect(classifyAcquisition(entry)).toMatchObject({ source: 'google', medium: 'organic', referrer: 'https://www.google.co.uk' });
+    expect(readCheckoutAttribution(storage).source).toBe(classifyAcquisition(entry).source);
+    expect(classifyAcquisition({ ...entry, referrer: 'https://chatgpt.com/' }).source).toBe('chatgpt.com');
+    expect(classifyAcquisition({ ...entry, referrer: 'https://examplex.com/' }).source).toBe('examplex.com');
+    expect(classifyAcquisition({ ...entry, search: '?utm_source=PINTEREST' }).source).toBe('pinterest');
+    expect(source('lib/track.ts')).toContain('classifyAcquisition');
   });
   it('survives blocked attribution storage', () => {
     expect(readCheckoutAttribution({ getItem: () => { throw Error('blocked'); } })).toEqual({});

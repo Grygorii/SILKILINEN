@@ -5,18 +5,20 @@ const Order = require('../models/Order');
 const { PURCHASE_STATUSES, netOrderSpend } = require('../utils/customerOrderStats');
 const DAY = 86400000, MAX_RECORDS = 50000, CACHE_MS = 60000;
 const cache = new Map();
+const MIN_CONVERSION_BROWSERS = 20;
 const STAGE_KEYS = ['sessions', 'viewedProduct', 'addedToCart', 'reachedCheckout', 'startedPayment', 'purchased'];
 const EVENT_STAGE = { view_item: 'viewedProduct', add_to_cart: 'addedToCart', begin_checkout: 'reachedCheckout', reached_payment: 'startedPayment' };
-const LABELS = { direct: 'Direct / unclassified', google: 'Google', instagram: 'Instagram', facebook: 'Facebook', pinterest: 'Pinterest', tiktok: 'TikTok', twitter: 'Twitter / X', referral: 'Other referral', unknown: 'Unknown', manual: 'Manual / offline' };
+const LABELS = { direct: 'Direct / unclassified', google: 'Google', instagram: 'Instagram', 'chatgpt.com': 'ChatGPT', facebook: 'Facebook', pinterest: 'Pinterest', tiktok: 'TikTok', twitter: 'Twitter / X', referral: 'Other referral', unknown: 'Unknown', manual: 'Manual / offline' };
 const millis = value => new Date(value).getTime();
 const validId = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 128;
 const pct = (n, d) => d ? Math.round(n / d * 1000) / 10 : null;
 function sourceName(value) {
   const source = String(value || '').trim().toLowerCase();
   if (!source || source === '(direct)' || source === 'none' || /^(www\.)?silkilinen\.com$/.test(source)) return 'direct';
-  return ({ 'google.com': 'google', 'facebook.com': 'facebook', 'instagram.com': 'instagram', 'pinterest.com': 'pinterest', 't.co': 'twitter', 'x.com': 'twitter' })[source] || source;
+  return ({ chatgpt: 'chatgpt.com', 'google.com': 'google', 'facebook.com': 'facebook', 'instagram.com': 'instagram', 'pinterest.com': 'pinterest', 't.co': 'twitter', 'x.com': 'twitter' })[source] || source;
 }
 const displayLabel = source => LABELS[source] || source.charAt(0).toUpperCase() + source.slice(1);
+const isUnclassified = source => ['direct', 'unknown', 'referral'].includes(source);
 // Read-only. Browser IDs persist across visits; they are NOT timed sessions or people.
 // Never recover a buyer identity/source using an IP, city, timing or similar order value.
 function buildEvidence({ visits = [], events = [], orders = [], since, until }) {
@@ -47,31 +49,53 @@ function buildEvidence({ visits = [], events = [], orders = [], since, until }) 
     return rows.get(source);
   };
   for (const browser of browsers.values()) sourceRow(browser.source).visitors++;
+  const differingSourceBuckets = new Set();
   let linkedOrders = 0, sourceKnownOrders = 0, manualOrders = 0;
   const attributionOrders = paid.map(order => {
     const sid = validId(order.browserSessionId) ? order.browserSessionId : null, browser = sid ? browsers.get(sid) : null;
-    const explicit = order.utm?.source || order.attribution?.source, recorded = sourceName(explicit);
+    const checkoutSource = sourceName(order.attribution?.source);
+    const visitTag = sourceName(order.utm?.source);
+    const recorded = [checkoutSource, visitTag].find(source => !isUnclassified(source))
+      || sourceName(order.utm?.source || order.attribution?.source);
     const manual = recorded === 'manual' || order.attribution?.medium === 'admin';
     const linked = !manual && Boolean(browser && browser.firstAt <= millis(order.createdAt));
     let source = 'unknown', basis = 'missing_link';
     if (manual) { source = 'manual'; basis = 'manual_order'; manualOrders++; }
-    else if (linked) { source = browser.source; basis = 'first_observed_browser_source'; linkedOrders++; add('purchased', sid, order.createdAt); }
-    else if (explicit && !['direct', 'unknown'].includes(recorded)) { source = recorded; basis = 'recorded_order_source'; }
-    else if (sid) basis = 'browser_not_observed_in_window';
+    else if (linked) {
+      linkedOrders++;
+      add('purchased', sid, order.createdAt);
+      if (isUnclassified(browser.source) && !isUnclassified(recorded)) {
+        source = recorded;
+        basis = 'recorded_order_source';
+      } else {
+        source = browser.source;
+        basis = 'first_observed_browser_source';
+      }
+    } else if (!['direct', 'unknown'].includes(recorded)) {
+      source = recorded;
+      basis = 'recorded_order_source';
+    } else if (sid) basis = 'browser_not_observed_in_window';
     if (!['unknown', 'direct', 'manual'].includes(source)) sourceKnownOrders++;
     const row = sourceRow(source); row.attributedOrders++; row.revenue += Math.round(netOrderSpend(order) * 100);
-    if (linked) row.buyerIds.add(sid);
-    rows.set(source, row);
-    return { id: String(order._id), orderNumber: order.orderNumber || '', createdAt: order.createdAt, status: order.status, totalEUR: netOrderSpend(order), source, sourceLabel: displayLabel(source), basis, linked, linkTo: `/admin/orders/${order._id}` };
+    // Keep browser percentages grounded in the first-visit cohorts. An order
+    // credited to a different source has no comparable rate for either row.
+    const sourceDiffers = linked && browser.source !== source;
+    if (linked) sourceRow(browser.source).buyerIds.add(sid);
+    if (sourceDiffers) {
+      differingSourceBuckets.add(browser.source);
+      differingSourceBuckets.add(source);
+    }
+    return { id: String(order._id), orderNumber: order.orderNumber || '', createdAt: order.createdAt, status: order.status, totalEUR: netOrderSpend(order), source, sourceLabel: displayLabel(source), basis, linked, firstBrowserSourceLabel: sourceDiffers ? displayLabel(browser.source) : undefined, linkTo: `/admin/orders/${order._id}` };
   });
   const websiteOrders = paid.length - manualOrders, unlinkedOrders = websiteOrders - linkedOrders;
   const sourceRows = [...rows.values()].map(row => ({
     source: row.source, displayLabel: row.displayLabel, visitors: row.visitors, buyers: row.buyerIds.size,
     attributedOrders: row.attributedOrders, revenue: row.revenue, percentOfTraffic: row.visitors ? pct(row.visitors, browsers.size) : null,
-    conversionPercent: unlinkedOrders === 0 && row.visitors >= 20 ? pct(row.buyerIds.size, row.visitors) : null,
-    observedLinkedRate: pct(row.buyerIds.size, row.visitors),
+    conversionPercent: unlinkedOrders === 0 && !differingSourceBuckets.has(row.source) && row.visitors >= MIN_CONVERSION_BROWSERS ? pct(row.buyerIds.size, row.visitors) : null,
+    observedLinkedRate: differingSourceBuckets.has(row.source) ? null : pct(row.buyerIds.size, row.visitors),
   })).sort((a,b) => b.visitors - a.visitors || b.attributedOrders - a.attributedOrders);
   const quality = {
+    minimumConversionBrowsers: MIN_CONVERSION_BROWSERS,
     unit: 'tracked browser IDs', browsers: browsers.size, trafficVerifiedHuman: false,
     withInteraction: [...interactionIds].filter(id => browsers.has(id)).length,
     productPageBrowsers: pageViewIds.size, productEventBrowsers: eventViewIds.size,
@@ -85,7 +109,7 @@ function buildEvidence({ visits = [], events = [], orders = [], since, until }) 
     sourceUnresolvedOrders: websiteOrders - sourceKnownOrders,
     netRevenueEUR: paid.reduce((sum, order) => sum + Math.round(netOrderSpend(order) * 100), 0) / 100,
     linkCoveragePercent: pct(linkedOrders, websiteOrders),
-    conversionPercent: unlinkedOrders === 0 && browsers.size >= 20 ? pct(stage.purchased.size, browsers.size) : null,
+    conversionPercent: unlinkedOrders === 0 && browsers.size >= MIN_CONVERSION_BROWSERS ? pct(stage.purchased.size, browsers.size) : null,
   };
   return { since: new Date(since).toISOString(), until: new Date(until).toISOString(), summary, quality, sources: sourceRows, orders: attributionOrders, stage, browsers };
 }

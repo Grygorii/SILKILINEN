@@ -1,28 +1,53 @@
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
-type Input = { search: string; referrer: string; pathname: string; hostname: string };
+type Entry = { search: string; referrer: string; hostname: string };
+type Input = Entry & { pathname: string };
+
 const clean = (value: string | null, limit = 200) => (value || '').trim().replace(/[\u0000-\u001f]/g, '').slice(0, limit);
 const bareHost = (host: string) => host.toLowerCase().replace(/^www\./, '');
+const SOCIAL_HOSTS: [string, string][] = [
+  ['facebook.com', 'facebook'], ['fb.com', 'facebook'], ['instagram.com', 'instagram'],
+  ['tiktok.com', 'tiktok'], ['pinterest.com', 'pinterest'], ['pin.it', 'pinterest'],
+  ['twitter.com', 'twitter'], ['x.com', 'twitter'], ['t.co', 'twitter'],
+];
+const SEARCH_HOSTS: [string, string][] = [
+  ['bing.com', 'bing'], ['yahoo.com', 'yahoo'], ['duckduckgo.com', 'duckduckgo'], ['baidu.com', 'baidu'],
+];
+const matchesHost = (host: string, domain: string) => host === domain || host.endsWith('.' + domain);
+
+export function classifyAcquisition(input: Entry) {
+  const params = new URLSearchParams(input.search);
+  const tagged = clean(params.get('utm_source'), 100).toLowerCase();
+  let source = tagged || 'direct';
+  let medium = tagged ? clean(params.get('utm_medium')) || 'none' : 'none';
+  let referrer = '';
+
+  try {
+    const url = new URL(input.referrer);
+    const host = bareHost(url.hostname);
+    if (['http:', 'https:'].includes(url.protocol)
+      && host !== bareHost(input.hostname) && !matchesHost(host, 'silkilinen.com')) {
+      referrer = url.origin;
+      if (!tagged) {
+        const google = /(?:^|\.)google\.(?:com|[a-z]{2}|(?:co|com)\.[a-z]{2})$/.test(host);
+        const search = SEARCH_HOSTS.find(([domain]) => matchesHost(host, domain));
+        const social = SOCIAL_HOSTS.find(([domain]) => matchesHost(host, domain));
+        source = google ? 'google' : search?.[1] || social?.[1] || host;
+        medium = google || search ? 'organic' : social ? 'social' : 'referral';
+      }
+    }
+  } catch { /* A missing referrer leaves the source unclassified. */ }
+
+  return { source, medium, referrer, tagged: Boolean(tagged), campaign: tagged ? clean(params.get('utm_campaign')) || 'none' : 'none' };
+}
+
 export function captureAcquisition(storage: Store, input: Input): void {
   try {
-    const params = new URLSearchParams(input.search), tagged = clean(params.get('utm_source'), 100);
-    if (!tagged && storage.getItem('attr_source')) return;
-    let source = tagged || 'direct', medium = tagged ? clean(params.get('utm_medium')) || 'none' : 'none', referrer = '';
-    try {
-      const url = new URL(input.referrer);
-      if (['http:', 'https:'].includes(url.protocol)) {
-        const host = bareHost(url.hostname), own = bareHost(input.hostname);
-        if (host !== own && host !== 'silkilinen.com' && !host.endsWith('.silkilinen.com')) {
-          referrer = url.origin;
-          if (!tagged) {
-            if (/(^|\.)google\.[a-z.]+$|(^|\.)(bing|yahoo|duckduckgo|baidu)\.com$/.test(host)) { source = host.includes('google.') ? 'google' : host.split('.').at(-2)!; medium = 'organic'; }
-            else if (/(^|\.)(facebook|instagram|tiktok|pinterest|twitter|x)\.com$|^t\.co$/.test(host)) { source = /(^|\.)(x|twitter)\.com$|^t\.co$/.test(host) ? 'twitter' : host.split('.').at(-2)!; medium = 'social'; }
-            else { source = host; medium = 'referral'; }
-          }
-        }
-      }
-    } catch { /* A missing referrer is not a known acquisition source. */ }
-    const values = { source, medium, campaign: tagged ? clean(params.get('utm_campaign')) || 'none' : 'none', referrer, landing: clean(input.pathname, 400) };
-    for (const key of ['medium','campaign','referrer','landing'] as const) storage.setItem(`attr_${key}`, values[key]);
-    storage.setItem('attr_source', source);
+    const values = classifyAcquisition(input);
+    if (!values.tagged && storage.getItem('attr_source')) return;
+    storage.setItem('attr_medium', values.medium);
+    storage.setItem('attr_campaign', values.campaign);
+    storage.setItem('attr_referrer', values.referrer);
+    storage.setItem('attr_landing', clean(input.pathname, 400));
+    storage.setItem('attr_source', values.source);
   } catch { /* Optional attribution must not break browsing or checkout. */ }
 }
