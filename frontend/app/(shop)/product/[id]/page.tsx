@@ -17,10 +17,11 @@ import ProductViewTracker from '@/components/ProductViewTracker';
 import Breadcrumbs from '@/components/Breadcrumbs';
 import { ProductSelectionProvider } from '@/components/ProductSelectionContext';
 import { AccordionGroup, AccordionItem } from '@/components/ui/Accordion';
+import ProductDelivery from '@/components/ProductDelivery';
 import FabricCare from '@/components/FabricCare';
 import QualityMarks from '@/components/QualityMarks';
 import { mommeReading, hasFabricDetail } from '@/lib/fabricCare';
-import { shippingDetailsFor, merchantReturnPolicy } from '@/lib/shippingSchema';
+import { getShippingPolicy, shippingDetailsFor, merchantReturnPolicy } from '@/lib/shippingSchema';
 import { clampMeta } from '@/lib/clampMeta';
 import { getLocale, apiLocaleQuery, hreflangAlternates, localeUrl, localeHref, type PageLocale } from '@/lib/i18n-server';
 import { productHref, productPath } from '@/lib/urls';
@@ -147,10 +148,6 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   // Reviews specifically for this product; null when no approved reviews
   // exist yet (skip the aggregateRating/review JSON-LD fields when null
   // — Google rejects schemas with zero-count or missing values).
-  const productReviews = product ? await getProductReviews(product._id) : null;
-  // Live shipping tiers (same source checkout uses) for the Offer's
-  // shippingDetails — these used to be a drifting copy in the frontend.
-  const shippingDetails = product ? await shippingDetailsFor(Number(product.price) || 0) : [];
 
   // A real 404, not a page that says "not found" with a 200.
   //
@@ -160,6 +157,12 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   // 404 and renders app/not-found.tsx, which is already branded and offers a
   // way back into the collection.
   if (!product) notFound();
+
+  const [productReviews, shippingPolicy] = await Promise.all([
+    getProductReviews(product._id),
+    getShippingPolicy(),
+  ]);
+  const shippingDetails = shippingDetailsFor(Number(product.price) || 0, shippingPolicy);
 
   const total = product.totalStock ?? product.stockLevel ?? null;
   const outOfStock = total === 0;
@@ -218,7 +221,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
       // GSC merchant-listing audit flagged these two as missing. Both are
       // policy-level (not per-product) so we always emit them.
       shippingDetails: shippingDetails,
-      hasMerchantReturnPolicy: merchantReturnPolicy,
+      hasMerchantReturnPolicy: merchantReturnPolicy(shippingPolicy),
     },
     // Per-product aggregateRating + review — emitted only when there are
     // approved reviews linked to this productId. When count===0 the
@@ -418,7 +421,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
                     </AccordionItem>
                   )}
                   <AccordionItem label={copy.product.deliveryReturns}>
-                    We ship from Donegal, Ireland worldwide. Standard delivery 5–10 business days. Express shipping available at checkout. Returns accepted within 14 days of delivery for unworn items in their original condition.
+                    <ProductDelivery locale={locale} />
                   </AccordionItem>
                   <AccordionItem label={copy.product.giftPackaging}>
                     Every order is wrapped in our signature tissue-lined box with ribbon — ready for gifting. Add a personal note in the order notes at checkout.

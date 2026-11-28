@@ -22,6 +22,8 @@ const aiVisibilitySchema = new mongoose.Schema({
   completedAt: Date,
   status: { type: String, enum: ['running', 'completed', 'failed'], default: 'running' },
   triggeredBy: String,
+  provider: { type: String, enum: ['gemini', 'deepseek', 'openai'] },
+  benchmark: Number,
   // Headline numbers (percentages are 0–100).
   visibility: { type: Number, default: 0 },   // % of answers naming the brand
   mentions: { type: Number, default: 0 },

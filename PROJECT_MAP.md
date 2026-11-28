@@ -145,6 +145,8 @@ or change an invariant, update the relevant line here in the same commit.
   report + per-row Yoast-style "Preview & checks" (Google snippet + focus-phrase checklist).
   Rendered as the **"Base" tab** inside `app/admin/seo/page.tsx` (tabs: Overview ·
   Recommendations · Base · Fix-it) — NOT a separate nav item. Pages using a code default
+- **AI Search benchmark** (`/admin/seo`): `backend/services/aiVisibility.js` runs separate ChatGPT web search, Gemini web search and DeepSeek recall checks. The new buyer questions cover Cream and Pink Blush pillowcases, with direct storefront URLs required for confirmed citations. ChatGPT web search uses `OPENAI_API_KEY` on the API service.
+
   show grey (`muted`), not red. The Base auto-fix is the one place meta is filled
   automatically (missing meta is strictly worse than AI meta); the **Fix-it tab** is now
   only Hermes' strategic Rebuild plan (approve-first), not gap-filling.

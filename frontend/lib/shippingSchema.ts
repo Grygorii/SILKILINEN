@@ -11,8 +11,9 @@ export async function getShippingPolicy(): Promise<PublicDelivery | null> {
   }
 }
 
-export async function shippingDetailsFor(productPrice: number) {
-  const policy = await getShippingPolicy();
+export const DISPATCH_DAYS = { min: 1, max: 2 };
+
+export function shippingDetailsFor(productPrice: number, policy: PublicDelivery | null) {
   return (policy?.destinations || []).flatMap(destination => destination.methods.map(method => {
     const free = method.freeThreshold !== null && productPrice >= method.freeThreshold;
     return {
@@ -25,18 +26,25 @@ export async function shippingDetailsFor(productPrice: number) {
       },
       deliveryTime: {
         '@type': 'ShippingDeliveryTime',
-        handlingTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY' },
+        handlingTime: { '@type': 'QuantitativeValue', minValue: DISPATCH_DAYS.min, maxValue: DISPATCH_DAYS.max, unitCode: 'DAY' },
         transitTime: { '@type': 'QuantitativeValue', minValue: method.deliveryMin, maxValue: method.deliveryMax, unitCode: 'DAY' },
       },
     };
   }));
 }
 
-export const merchantReturnPolicy = {
-  '@type': 'MerchantReturnPolicy',
-  applicableCountry: ['IE', 'GB', 'EU', 'US', 'CA', 'AU'],
-  returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
-  merchantReturnDays: 14,
-  returnMethod: 'https://schema.org/ReturnByMail',
-  returnFees: 'https://schema.org/FreeReturn',
-};
+export const RETURN_DAYS = 14;
+
+export function merchantReturnPolicy(policy: PublicDelivery | null) {
+  const countries = policy?.destinations.map(destination => destination.country)
+    .filter(country => /^[A-Z]{2}$/.test(country));
+  return {
+    '@type': 'MerchantReturnPolicy',
+    applicableCountry: countries?.length ? countries : ['IE', 'GB'],
+    returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+    merchantReturnDays: RETURN_DAYS,
+    returnMethod: 'https://schema.org/ReturnByMail',
+    returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility',
+    itemDefectReturnFees: 'https://schema.org/FreeReturn',
+  };
+}

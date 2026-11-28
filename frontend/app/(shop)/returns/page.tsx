@@ -4,7 +4,7 @@ import { SITE } from '@/lib/i18n';
 export const metadata = {
   alternates: { canonical: `${SITE}/returns` },
   title: 'Returns & Refunds',
-  description: '14-day returns policy for SILKILINEN. Free returns, full refunds, easy process.',
+  description: 'Contact Silkilinen within 14 days of delivery to start a return. Return postage is paid by the customer unless an item is faulty, damaged or incorrect.',
 };
 
 export default function ReturnsPage() {

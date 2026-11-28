@@ -2,7 +2,7 @@ import styles from './page.module.css';
 import { SITE } from '@/lib/i18n';
 import { FALLBACK_TIERS } from '@/lib/shippingFallback';
 import { deliveryCountryName, type PublicDelivery, type PublicDeliveryMethod } from '@/lib/deliveryCountries';
-import { getShippingPolicy } from '@/lib/shippingSchema';
+import { DISPATCH_DAYS, getShippingPolicy } from '@/lib/shippingSchema';
 
 export const metadata = {
   alternates: { canonical: `${SITE}/shipping` },
@@ -41,7 +41,7 @@ export default async function ShippingPage() {
         <section className={styles.section}>
           <h2>How we ship</h2>
           <p>
-            All orders are carefully prepared and dispatched within 1–2 business days of payment
+            All orders are carefully prepared and dispatched within {DISPATCH_DAYS.min}–{DISPATCH_DAYS.max} business days of payment
             confirmation.
           </p>
           <p style={{ marginTop: '16px' }}>
