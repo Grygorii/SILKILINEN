@@ -34,7 +34,7 @@ describe('order ledger and honest attribution', () => {
     });
     expect(e.orders[0]).toMatchObject({
       linked: true, source: 'chatgpt.com', sourceLabel: 'ChatGPT', basis: 'recorded_order_source',
-      firstBrowserSourceLabel: 'Direct / unclassified',
+      firstBrowserSourceLabel: 'Direct / unclassified', chatgptSignal: 'checkout_source',
     });
     expect(e.summary).toMatchObject({ orders: 1, linkedOrders: 1, sourceKnownOrders: 1, conversionPercent: 2.5 });
     expect(e.sources.find(s => s.source === 'chatgpt.com')).toMatchObject({ visitors: 20, attributedOrders: 1, revenue: 10219, conversionPercent: null });
@@ -46,6 +46,27 @@ describe('order ledger and honest attribution', () => {
       orders: [order('one', 10, { attribution: { source: 'chatgpt.com' } })],
     });
     expect(e.orders[0]).toMatchObject({ source: 'google', basis: 'first_observed_browser_source' });
+  });
+  it('distinguishes a linked referrer, a tagged landing and a checkout-only source', () => {
+    const id = 'c942c0a7-046b-4086-b2d8-e46a4eb3003b';
+    const landingEvent = (sessionId, kind, n = 2) => ({
+      sessionId, createdAt: at(n), props: { landingId: id, kind },
+    });
+    const e = build({
+      visits: ['referrer', 'tag', 'different', 'late'].map(sid => visit(sid)),
+      landingEvents: [
+        landingEvent('referrer', 'browser_referrer'),
+        landingEvent('tag', 'landing_tag'),
+        landingEvent('late', 'browser_referrer', 20),
+      ],
+      orders: ['referrer', 'tag', 'different', 'late'].map((sid, i) =>
+        order(sid, 10 + i, { attribution: { source: 'chatgpt.com', landingId: id } })),
+    });
+    expect(e.orders.map(row => [row.source, row.chatgptSignal])).toEqual([
+      ['google', 'browser_referrer'], ['google', 'landing_tag'],
+      ['google', 'checkout_source'], ['google', 'checkout_source'],
+    ]);
+    expect(e.orders.some(row => Object.hasOwn(row, 'landingId'))).toBe(false);
   });
   it('counts one buyer once despite repeat orders and later source changes',()=>{
     const e=build({visits:[visit('one'),visit('one',3,{source:'direct'})],orders:[order('one'),order('one',11)]});

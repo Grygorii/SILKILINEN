@@ -115,6 +115,7 @@ const orderSchema = new mongoose.Schema({
     campaign:    { type: String, default: 'none' },
     referrer:    { type: String, default: '' },
     landingPage: { type: String, default: '' },
+    landingId:   String, // Optional link to independently recorded landing evidence.
   },
 
   // Full UTM snapshot copied from the originating Visit document at order-creation time.

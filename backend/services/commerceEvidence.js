@@ -3,6 +3,7 @@ const Visit = require('../models/Visit');
 const Event = require('../models/Event');
 const Order = require('../models/Order');
 const { PURCHASE_STATUSES, netOrderSpend } = require('../utils/customerOrderStats');
+const { CHATGPT_LANDING_EVENT, chatgptLandingId, isChatgptSource } = require('../utils/chatgptAttribution');
 const DAY = 86400000, MAX_RECORDS = 50000, CACHE_MS = 60000;
 const cache = new Map();
 const MIN_CONVERSION_BROWSERS = 20;
@@ -15,13 +16,14 @@ const pct = (n, d) => d ? Math.round(n / d * 1000) / 10 : null;
 function sourceName(value) {
   const source = String(value || '').trim().toLowerCase();
   if (!source || source === '(direct)' || source === 'none' || /^(www\.)?silkilinen\.com$/.test(source)) return 'direct';
-  return ({ chatgpt: 'chatgpt.com', 'google.com': 'google', 'facebook.com': 'facebook', 'instagram.com': 'instagram', 'pinterest.com': 'pinterest', 't.co': 'twitter', 'x.com': 'twitter' })[source] || source;
+  if (isChatgptSource(source)) return 'chatgpt.com';
+  return ({ 'google.com': 'google', 'facebook.com': 'facebook', 'instagram.com': 'instagram', 'pinterest.com': 'pinterest', 't.co': 'twitter', 'x.com': 'twitter' })[source] || source;
 }
 const displayLabel = source => LABELS[source] || source.charAt(0).toUpperCase() + source.slice(1);
 const isUnclassified = source => ['direct', 'unknown', 'referral'].includes(source);
 // Read-only. Browser IDs persist across visits; they are NOT timed sessions or people.
 // Never recover a buyer identity/source using an IP, city, timing or similar order value.
-function buildEvidence({ visits = [], events = [], orders = [], since, until }) {
+function buildEvidence({ visits = [], events = [], landingEvents = [], orders = [], since, until }) {
   const start = millis(since), end = millis(until);
   const inWindow = row => millis(row.createdAt) >= start && millis(row.createdAt) < end;
   const v = visits.filter(inWindow).filter(row => validId(row.sessionId)).sort((a,b) => millis(a.createdAt) - millis(b.createdAt));
@@ -43,6 +45,15 @@ function buildEvidence({ visits = [], events = [], orders = [], since, until }) 
     if (row.type === 'view_item') eventViewIds.add(row.sessionId);
     if (['card_click', 'add_to_cart', 'begin_checkout', 'reached_payment', 'search', 'wishlist_toggle'].includes(row.type)) interactionIds.add(row.sessionId);
   }
+  const landings = new Map();
+  for (const row of landingEvents) {
+    const { landingId, kind } = row.props || {};
+    if (!validId(row.sessionId) || !chatgptLandingId(landingId) || !['browser_referrer', 'landing_tag'].includes(kind)) continue;
+    const key = JSON.stringify([row.sessionId, landingId]);
+    const at = millis(row.createdAt);
+    if (Number.isFinite(at) && (!landings.has(key) || at < landings.get(key).at)) landings.set(key, { kind, at });
+  }
+
   const rows = new Map();
   const sourceRow = source => {
     if (!rows.has(source)) rows.set(source, { source, displayLabel: displayLabel(source), visitors: 0, buyerIds: new Set(), attributedOrders: 0, revenue: 0 });
@@ -55,8 +66,12 @@ function buildEvidence({ visits = [], events = [], orders = [], since, until }) 
     const sid = validId(order.browserSessionId) ? order.browserSessionId : null, browser = sid ? browsers.get(sid) : null;
     const checkoutSource = sourceName(order.attribution?.source);
     const visitTag = sourceName(order.utm?.source);
-    const recorded = [checkoutSource, visitTag].find(source => !isUnclassified(source))
-      || sourceName(order.utm?.source || order.attribution?.source);
+    const landingId = chatgptLandingId(order.attribution?.landingId);
+    const landing = sid && landingId ? landings.get(JSON.stringify([sid, landingId])) : undefined;
+    const landingKind = landing?.at <= millis(order.createdAt) ? landing.kind : undefined;
+    const savedSource = [checkoutSource, visitTag].find(source => !isUnclassified(source));
+    const recorded = savedSource || (landingKind ? 'chatgpt.com' : sourceName(order.utm?.source || order.attribution?.source));
+    const recordedBasis = landingKind && !savedSource ? 'observed_landing_source' : 'recorded_order_source';
     const manual = recorded === 'manual' || order.attribution?.medium === 'admin';
     const linked = !manual && Boolean(browser && browser.firstAt <= millis(order.createdAt));
     let source = 'unknown', basis = 'missing_link';
@@ -66,14 +81,14 @@ function buildEvidence({ visits = [], events = [], orders = [], since, until }) 
       add('purchased', sid, order.createdAt);
       if (isUnclassified(browser.source) && !isUnclassified(recorded)) {
         source = recorded;
-        basis = 'recorded_order_source';
+        basis = recordedBasis;
       } else {
         source = browser.source;
         basis = 'first_observed_browser_source';
       }
     } else if (!['direct', 'unknown'].includes(recorded)) {
       source = recorded;
-      basis = 'recorded_order_source';
+      basis = recordedBasis;
     } else if (sid) basis = 'browser_not_observed_in_window';
     if (!['unknown', 'direct', 'manual'].includes(source)) sourceKnownOrders++;
     const row = sourceRow(source); row.attributedOrders++; row.revenue += Math.round(netOrderSpend(order) * 100);
@@ -85,7 +100,18 @@ function buildEvidence({ visits = [], events = [], orders = [], since, until }) 
       differingSourceBuckets.add(browser.source);
       differingSourceBuckets.add(source);
     }
-    return { id: String(order._id), orderNumber: order.orderNumber || '', createdAt: order.createdAt, status: order.status, totalEUR: netOrderSpend(order), source, sourceLabel: displayLabel(source), basis, linked, firstBrowserSourceLabel: sourceDiffers ? displayLabel(browser.source) : undefined, linkTo: `/admin/orders/${order._id}` };
+    let chatgptSignal;
+    if (!manual) {
+      chatgptSignal = landingKind;
+      if (!chatgptSignal && checkoutSource === 'chatgpt.com') chatgptSignal = 'checkout_source';
+      if (!chatgptSignal && (source === 'chatgpt.com' || visitTag === 'chatgpt.com')) chatgptSignal = 'source_only';
+    }
+    return {
+      id: String(order._id), orderNumber: order.orderNumber || '', createdAt: order.createdAt,
+      status: order.status, totalEUR: netOrderSpend(order), source, sourceLabel: displayLabel(source), basis, linked,
+      firstBrowserSourceLabel: sourceDiffers ? displayLabel(browser.source) : undefined, chatgptSignal,
+      linkTo: `/admin/orders/${order._id}`,
+    };
   });
   const websiteOrders = paid.length - manualOrders, unlinkedOrders = websiteOrders - linkedOrders;
   const sourceRows = [...rows.values()].map(row => ({
@@ -122,10 +148,17 @@ async function loadEvidence(days = 30, { offsetDays = 0, now = new Date(), fresh
   const [visits, events, orders] = await Promise.all([
     Visit.find({ createdAt: range }).select('sessionId page productId source device country city createdAt').sort({ createdAt: 1 }).limit(MAX_RECORDS + 1).maxTimeMS(10000).lean(),
     Event.find({ createdAt: range, type: { $in: [...Object.keys(EVENT_STAGE), 'purchase', 'card_click', 'search', 'wishlist_toggle'] } }).select('sessionId type productId source device createdAt').limit(MAX_RECORDS + 1).maxTimeMS(10000).lean(),
-    Order.find({ createdAt: range, status: { $in: PURCHASE_STATUSES } }).select('_id orderNumber status total refundedAmount costs.refundedAmount createdAt browserSessionId attribution.source attribution.medium utm.source').sort({ createdAt: -1 }).limit(MAX_RECORDS + 1).maxTimeMS(10000).lean(),
+    Order.find({ createdAt: range, status: { $in: PURCHASE_STATUSES } }).select('_id orderNumber status total refundedAmount costs.refundedAmount createdAt browserSessionId attribution.source attribution.medium attribution.landingId utm.source').sort({ createdAt: -1 }).limit(MAX_RECORDS + 1).maxTimeMS(10000).lean(),
   ]);
   if ([visits, events, orders].some(items => items.length > MAX_RECORDS)) throw new Error('Reporting window exceeds the safe limit; use a shorter range');
-  const value = buildEvidence({ visits, events, orders, since, until });
+  const landingOrders = orders.filter(order => validId(order.browserSessionId) && chatgptLandingId(order.attribution?.landingId));
+  const landingEvents = landingOrders.length ? await Event.find({
+    type: CHATGPT_LANDING_EVENT,
+    sessionId: { $in: [...new Set(landingOrders.map(order => order.browserSessionId))] },
+    'props.landingId': { $in: [...new Set(landingOrders.map(order => order.attribution.landingId))] },
+    createdAt: { $gte: new Date(since.getTime() - 7 * DAY), $lt: until },
+  }).select('sessionId props createdAt').limit(MAX_RECORDS).maxTimeMS(10000).lean() : [];
+  const value = buildEvidence({ visits, events, landingEvents, orders, since, until });
   if (cache.size >= 100) cache.delete(cache.keys().next().value);
   cache.set(key, { at: Date.now(), value }); return value;
 }

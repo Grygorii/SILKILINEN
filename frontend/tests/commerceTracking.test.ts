@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { readCheckoutAttribution } from '../lib/checkoutAttribution';
 import { classifyAcquisition, captureAcquisition } from '../lib/acquisition';
+import { captureChatgptLanding, readChatgptLandingId } from '../lib/chatgptLanding';
 import { rememberConfirmation, confirmationCredentials } from '../lib/purchaseConfirmation';
 const source = (file: string) => readFileSync(file, 'utf8');
-const memory = () => { const values = new Map<string, string>(); return { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => { values.set(k,v); } }; };
+const memory = () => { const values = new Map<string, string>(); return { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => { values.set(k,v); }, removeItem: (k: string) => { values.delete(k); } }; };
 
 describe('checkout reporting without changing payment inputs', () => {
   it('reads the same storage keys written by UTMCapture', () => {
@@ -33,6 +34,45 @@ describe('checkout reporting without changing payment inputs', () => {
     expect(checkout).toContain('browserSessionId,');
     expect(checkout).not.toMatch(/sessionId:\s*getSessionId/);
     expect(checkout).toContain('rememberConfirmation(paymentIntentIdRef.current, clientSecretRef.current)');
+  });
+});
+
+describe('ChatGPT landing evidence', () => {
+  const landing = {
+    url: new URL('https://www.silkilinen.com/shop'),
+    referrer: 'https://chatgpt.com/c/private-chat',
+    type: 'navigate' as const,
+    documentStartedAt: 1000,
+  };
+  const newId = () => 'landing-fixture';
+  it('records the browser referrer once and retains only the host', () => {
+    const store = memory();
+    expect(captureChatgptLanding(store, landing, newId, 1000)).toEqual({
+      landingId: 'landing-fixture', referrerHost: 'chatgpt.com', utmSource: undefined,
+    });
+    expect(captureChatgptLanding(store, landing, () => 'duplicate', 1100)).toBeUndefined();
+    expect(readChatgptLandingId(store, 1100)).toBe('landing-fixture');
+    expect(readChatgptLandingId(store, 1100, 999)).toBeUndefined();
+    expect(readChatgptLandingId(store, 86401000)).toBeUndefined();
+  });
+  it('records the tag separately when the referrer is hidden or unrelated', () => {
+    const url = new URL('https://www.silkilinen.com/shop?utm_source=chatgpt.com');
+    for (const referrer of ['', 'https://chatgpt.com.example.test/']) {
+      expect(captureChatgptLanding(memory(), { ...landing, url, referrer }, newId, 1000)).toEqual({
+        landingId: 'landing-fixture', utmSource: 'chatgpt.com', referrerHost: undefined,
+      });
+    }
+    expect(captureChatgptLanding(memory(), { ...landing, referrer: 'https://chatgpt.com.example.test/' }, newId, 1000)).toBeUndefined();
+  });
+  it('keeps the evidence on internal navigation and reload, then clears it on a fresh direct arrival', () => {
+    const store = memory();
+    captureChatgptLanding(store, landing, newId, 1000);
+    captureChatgptLanding(store, { ...landing, type: 'reload', documentStartedAt: 2000 }, newId, 2000);
+    captureChatgptLanding(store, { ...landing, referrer: landing.url.origin, documentStartedAt: 3000 }, newId, 3000);
+    expect(readChatgptLandingId(store, 3000)).toBe('landing-fixture');
+
+    captureChatgptLanding(store, { ...landing, referrer: '', documentStartedAt: 4000 }, newId, 4000);
+    expect(readChatgptLandingId(store, 4000)).toBeUndefined();
   });
 });
 

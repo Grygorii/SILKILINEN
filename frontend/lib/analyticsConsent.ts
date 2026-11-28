@@ -8,7 +8,10 @@ export const COOKIE_CONSENT_STORAGE_KEY = 'silkilinen:cookieConsent';
 export const COOKIE_PREFERENCES_STORAGE_KEY = 'silkilinen:cookiePrefs';
 export const ANALYTICS_SESSION_STORAGE_KEY = 'silkilinen_sid';
 
+export const ANALYTICS_CHATGPT_LANDING_KEY = 'attr_chatgpt_landing';
+
 const ATTRIBUTION_STORAGE_KEYS = [
+  ANALYTICS_CHATGPT_LANDING_KEY,
   'attr_source',
   'attr_medium',
   'attr_campaign',

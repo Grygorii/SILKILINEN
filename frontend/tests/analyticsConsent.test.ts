@@ -3,21 +3,19 @@ import { readFileSync } from 'node:fs';
 import {
   allowsAnalytics,
   ANALYTICS_SESSION_STORAGE_KEY,
+  ANALYTICS_CHATGPT_LANDING_KEY,
   COOKIE_CONSENT_STORAGE_KEY,
   COOKIE_PREFERENCES_STORAGE_KEY,
   clearAnalyticsPersistence,
   hasAnalyticsConsent,
 } from '@/lib/analyticsConsent';
 import { checkoutAnalytics } from '@/lib/checkoutAttribution';
+import { trackChatgptLanding } from '@/lib/chatgptLanding';
 import { ANALYTICS_BROWSER_EXCLUSION_STORAGE_KEY } from '@/lib/analyticsExclude';
 import { getSessionId, getStoredSessionId, trackClientEvent, trackVisit } from '@/lib/track';
 import { trackEvent } from '@/lib/analytics';
 
-type MemoryStorage = {
-  getItem: ReturnType<typeof vi.fn>;
-  setItem: ReturnType<typeof vi.fn>;
-  removeItem: ReturnType<typeof vi.fn>;
-};
+type MemoryStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 function storage(values: Record<string, string> = {}): MemoryStorage {
   const data = new Map(Object.entries(values));
@@ -79,7 +77,7 @@ describe('analytics consent', () => {
 
   it('clears browser-level analytics state when consent is withdrawn', () => {
     const localStorage = storage({ [ANALYTICS_SESSION_STORAGE_KEY]: 'old-browser-id' });
-    const sessionStorage = storage({ attr_source: 'google', attr_campaign: 'launch' });
+    const sessionStorage = storage({ attr_source: 'google', attr_campaign: 'launch', [ANALYTICS_CHATGPT_LANDING_KEY]: 'saved' });
     const document = { cookie: '' };
     vi.stubGlobal('window', { localStorage, sessionStorage });
     vi.stubGlobal('document', document);
@@ -89,6 +87,7 @@ describe('analytics consent', () => {
     expect(localStorage.removeItem).toHaveBeenCalledWith(ANALYTICS_SESSION_STORAGE_KEY);
     expect(sessionStorage.removeItem).toHaveBeenCalledWith('attr_source');
     expect(sessionStorage.removeItem).toHaveBeenCalledWith('attr_campaign');
+    expect(sessionStorage.removeItem).toHaveBeenCalledWith(ANALYTICS_CHATGPT_LANDING_KEY);
     expect(document.cookie).toContain(`${ANALYTICS_SESSION_STORAGE_KEY}=;`);
   });
 
@@ -102,6 +101,41 @@ describe('analytics consent', () => {
     trackEvent('add_to_cart');
 
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('links the original tagged arrival to checkout after the visitor opts in', () => {
+    const localStorage = storage({ [ANALYTICS_SESSION_STORAGE_KEY]: 'browser-fixture' });
+    const sessionStorage = storage();
+    const landingId = 'c942c0a7-046b-4086-b2d8-e46a4eb3003b';
+    const browser = {
+      localStorage, sessionStorage,
+      location: { href: 'https://www.silkilinen.com/checkout', pathname: '/checkout', search: '', hostname: 'www.silkilinen.com' },
+      performance: { timeOrigin: Date.now() - 1000, getEntriesByType: () => [{
+        name: 'https://www.silkilinen.com/shop?utm_source=chatgpt.com', type: 'navigate',
+      }] },
+      crypto: { randomUUID: () => landingId },
+      get top() { return this; },
+    };
+    vi.stubGlobal('window', browser);
+    vi.stubGlobal('document', { cookie: '', referrer: '' });
+    vi.stubGlobal('localStorage', localStorage);
+    vi.stubGlobal('navigator', { userAgent: 'Synthetic Browser' });
+    const send = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('fetch', send);
+
+    trackChatgptLanding();
+    expect(sessionStorage.getItem(ANALYTICS_CHATGPT_LANDING_KEY)).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+
+    localStorage.setItem(COOKIE_CONSENT_STORAGE_KEY, 'accepted');
+    trackChatgptLanding();
+    trackChatgptLanding();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toBe('/api/track/event');
+    expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({
+      sessionId: 'browser-fixture', type: 'chatgpt_landing', props: { landingId, utmSource: 'chatgpt.com' },
+    });
+    expect(checkoutAnalytics()).toEqual({ browserSessionId: 'browser-fixture', attribution: { landingId } });
   });
 
   it('does not attach browser or acquisition attribution to an order without analytics consent', () => {

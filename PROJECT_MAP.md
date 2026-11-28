@@ -404,6 +404,7 @@ into several files, then drifting. Each fix is the same shape: one owner + a gua
   so a late beacon cannot recreate it. Never infer this from an email, wishlist or order;
   account/wishlist data and the financial Order ledger are deliberately untouched.
 - **Source reporting:** Dashboard source rows show ledger order counts and net EUR alongside browser traffic. A named recorded order source can resolve an unclassified first visit. commerceEvidence.js keeps the first-visit browser cohort and withholds per-source rates when the order credit differs. Storefront Visit/Event tracking and checkout attribution use the same classifier in frontend/lib/acquisition.ts.
+- **ChatGPT landing evidence:** With analytics consent, the storefront records the original document navigation separately from checkout. A ChatGPT browser referrer and an original landing UTM tag are reported separately. A tab-scoped ID expires after 24 hours and is carried through Stripe metadata; order reporting requires the exact landing ID and browser ID with the event observed before the order. Prior checkout-source records remain unverified at landing.
 - **Analytics consent:** `frontend/lib/analyticsConsent.ts` is the ONE rule for
   analytics permission. The first-party Visit/Event stream, its persistent
   browser ID, UTM/order attribution, Vercel Analytics and third-party pixels

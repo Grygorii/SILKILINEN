@@ -23,6 +23,8 @@ type BestConverting = {
 type GeoCountry = { country: string; countryCode: string | null; visitors: number; percentOfTraffic: number | null };
 type GeoCity    = { city: string; country: string | null; visitors: number; percentOfTraffic: number | null };
 
+type ChatgptSignal = 'browser_referrer' | 'landing_tag' | 'checkout_source' | 'source_only';
+
 type Zone3Data = {
   topProducts30d:           TopProduct[];
   topTrafficSources30d:     TrafficSource[];
@@ -33,7 +35,7 @@ type Zone3Data = {
   attribution?: {
     summary: { orders: number; netRevenueEUR: number; linkedOrders: number; unlinkedOrders: number };
     quality?: { minimumConversionBrowsers?: number };
-    orders: { id: string; orderNumber: string; createdAt?: string; totalEUR: number; sourceLabel: string; firstBrowserSourceLabel?: string; basis: string; linkTo: string }[];
+    orders: { id: string; orderNumber: string; createdAt?: string; totalEUR: number; sourceLabel: string; firstBrowserSourceLabel?: string; chatgptSignal?: ChatgptSignal; basis: string; linkTo: string }[];
   };
 };
 
@@ -45,9 +47,17 @@ const orderDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZo
 const sourceEvidence: Record<string, string> = {
   first_observed_browser_source: 'Source on first tracked visit',
   recorded_order_source: 'Source saved with the order',
+  observed_landing_source: 'Source recorded on arrival',
   browser_not_observed_in_window: 'Browser activity unavailable for this period',
   missing_link: 'Source could not be assigned',
   manual_order: 'Manual order',
+};
+
+const chatgptEvidence: Record<ChatgptSignal, string> = {
+  browser_referrer: 'ChatGPT referral observed on arrival',
+  landing_tag: 'ChatGPT-tagged landing link · browser referrer unconfirmed',
+  checkout_source: 'ChatGPT recorded at checkout · landing unverified',
+  source_only: 'ChatGPT source recorded · landing unverified',
 };
 
 export default function Zone3Working({ data }: { data: Zone3Data }) {
@@ -68,6 +78,7 @@ export default function Zone3Working({ data }: { data: Zone3Data }) {
             <a href={order.linkTo}>{order.orderNumber || 'View order'}</a> · €{order.totalEUR.toFixed(2)} · {order.sourceLabel}
             <span className={styles.orderDate}> · {sourceEvidence[order.basis] || 'Source evidence unavailable'}
               {order.firstBrowserSourceLabel && ' · First tracked as ' + order.firstBrowserSourceLabel}
+              {order.chatgptSignal && <> · <strong>{chatgptEvidence[order.chatgptSignal]}</strong></>}
             </span>
           </p>)}
         </details>

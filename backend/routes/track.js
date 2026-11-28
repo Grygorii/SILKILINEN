@@ -7,6 +7,7 @@ const Visit = require('../models/Visit');
 const Event = require('../models/Event');
 const BotHit = require('../models/BotHit');
 const AnalyticsExclusion = require('../models/AnalyticsExclusion');
+const { CHATGPT_LANDING_EVENT, chatgptLandingProps } = require('../utils/chatgptAttribution');
 
 const trackLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -179,6 +180,9 @@ router.post('/event', trackLimiter, async function(req, res) {
     // rest silently (never error — tracking must not surface to the customer).
     if (sessionId && type && String(type).length <= 64) {
       if (await isExcludedSession(sessionId)) return res.json({ ok: true });
+      const landing = type === CHATGPT_LANDING_EVENT;
+      const eventProps = landing ? chatgptLandingProps(props) : safeProps(props);
+      if (landing && !eventProps) return res.json({ ok: true });
       await Event.create({
         sessionId,
         type: String(type).slice(0, 64),
@@ -186,8 +190,8 @@ router.post('/event', trackLimiter, async function(req, res) {
         // Only pass a valid ObjectId; a bad value would otherwise throw a
         // CastError and lose the whole event.
         productId: (productId && mongoose.Types.ObjectId.isValid(productId)) ? productId : undefined,
-        props: safeProps(props),
-        source: source ? String(source).slice(0, 64) : undefined,
+        props: eventProps,
+        source: landing ? 'chatgpt.com' : source ? String(source).slice(0, 64) : undefined,
         device: device || 'unknown',
       });
     }

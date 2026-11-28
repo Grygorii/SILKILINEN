@@ -1,4 +1,5 @@
 import { getSessionId } from './track';
+import { readChatgptLandingId } from './chatgptLanding';
 import { hasAnalyticsConsent } from './analyticsConsent';
 import { isBrowserExcludedFromAnalytics } from './analyticsExclude';
 
@@ -22,7 +23,11 @@ export function checkoutAnalytics() {
   }
   let attribution: Record<string, string> = {};
   let browserSessionId = '';
-  try { attribution = readCheckoutAttribution(window.sessionStorage); } catch { /* storage blocked */ }
+  try {
+    attribution = readCheckoutAttribution(window.sessionStorage);
+    const landingId = readChatgptLandingId(window.sessionStorage, Date.now(), window.performance?.timeOrigin);
+    if (landingId) attribution.landingId = landingId;
+  } catch { /* storage blocked */ }
   try { browserSessionId = getSessionId(); } catch { /* storage blocked */ }
   return { attribution, browserSessionId };
 }

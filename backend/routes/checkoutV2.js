@@ -5,6 +5,7 @@ const checkoutRouter = express.Router();
 const webhookRouter = express.Router();
 const crypto = require('crypto');
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const { chatgptLandingId } = require('../utils/chatgptAttribution');
 const Cart = require('../models/Cart');
 const Order = require('../models/Order');
 const Visit = require('../models/Visit');
@@ -481,6 +482,10 @@ checkoutRouter.post('/create-intent', checkoutRateLimit, async (req, res) => {
         quantity: c.quantity || 1,
       })),
     })));
+    const landingId = chatgptLandingId(attribution?.landingId);
+    if (landingId && intentParams.metadata.browserSessionId && Object.keys(intentParams.metadata).length < 50) {
+      intentParams.metadata.analytics_landing_id = landingId;
+    }
     if (email) intentParams.receipt_email = email;
     const intent = await stripe.paymentIntents.create(intentParams);
 
@@ -846,6 +851,7 @@ webhookRouter.post('/', express.raw({ type: 'application/json' }), async (req, r
           campaign:    meta.utm_campaign || 'none',
           referrer:    meta.referrer     || '',
           landingPage: meta.landing_page || '',
+          landingId:   chatgptLandingId(meta.analytics_landing_id),
         },
         utm: visit?.utm ? {
           source:   visit.utm.source,
