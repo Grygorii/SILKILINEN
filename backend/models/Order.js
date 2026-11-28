@@ -79,6 +79,7 @@ const orderSchema = new mongoose.Schema({
   reviewRequestSentAt: { type: Date, default: null, index: true },
   reviewRequestStartedAt: { type: Date },
   reviewRequestClaimedAt: { type: Date },
+  silkCareEvaluatedAt: { type: Date },
   // Stamped once the buyer's order-confirmation email actually sends, so a
   // Stripe webhook redelivery can re-send a confirmation that failed the first
   // time (transient Resend error / crash) instead of silently never arriving.

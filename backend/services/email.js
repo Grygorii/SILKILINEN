@@ -1,4 +1,5 @@
 const { sendTracked } = require('./emailDelivery');
+const { SILK_CARE } = require('./emailCatalog');
 const { sign: signUnsub } = require('../utils/unsubscribeSign');
 const { getSiteSettings } = require('./siteSettings');
 const { SITE_URL, siteUrl } = require('../config/site');
@@ -749,6 +750,59 @@ function buildBackInStock({ email, product, size, colour }) {
   };
 }
 
+function buildSilkCare({ email, marketingCustomerId }) {
+  const help = supportEmail();
+  const careUrl = siteUrl('/care-guide');
+  const shopUrl = siteUrl('/shop?utm_source=silkilinen&utm_medium=email&utm_campaign=silk_care');
+  const unsubscribe = customerUnsubscribeLink(marketingCustomerId);
+  const tips = [
+    ['Start with the care label.', 'If it says hand wash, use cool water and a small amount of silk-safe detergent. Gently swish the fabric.'],
+    ['Blot with a clean towel.', 'Roll the piece in the towel and press gently to lift excess water without twisting the fabric.'],
+    ['Air-dry in the shade.', 'Lay the piece flat or hang it as the label directs, away from direct sun and heat.'],
+  ];
+  const fact = 'Momme is a measure of silk fabric weight. A higher number means a heavier fabric of the same size.';
+  const text = [
+    'A little care for your silk',
+    'Here are three simple steps to keep handy for wash day.',
+    ...tips.map(([heading, line]) => heading + ' ' + line),
+    fact,
+    'Read the silk care guide: ' + careUrl,
+    'Have a care question or still waiting for your order? Reply to this email or contact ' + help + '.',
+    ...(unsubscribe ? ['Explore the shop: ' + shopUrl, 'Unsubscribe from offers: ' + unsubscribe] : []),
+  ].join('\n\n');
+  const tipRows = tips.map(([heading, line]) =>
+    '<li style="padding:0 0 12px"><strong>' + esc(heading) + '</strong> ' + esc(line) + '</li>'
+  ).join('');
+  const shop = unsubscribe
+    ? '<p style="margin:24px 0 0;border-top:1px solid #e4ded5;padding-top:16px">If you feel like finding another piece, <a style="color:inherit" href="' + esc(shopUrl) + '">explore the shop</a>.</p>'
+    : '';
+  const footer = unsubscribe
+    ? '<p style="margin:8px 0 0"><a style="color:inherit" href="' + esc(unsubscribe) + '">Unsubscribe from offers</a></p>'
+    : '';
+
+  return {
+    to: email,
+    replyTo: help,
+    subject: SILK_CARE.subject,
+    headers: marketingHeaders(unsubscribe),
+    text,
+    html: '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>' +
+      '<body style="margin:0;padding:24px 12px;background:#f0ede8;font-family:Arial,sans-serif;color:#2a2218">' +
+      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">' +
+      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:#faf8f4">' +
+      '<tr><td style="padding:22px;text-align:center;background:#1a1916;color:#faf8f4;font:20px Georgia,serif;letter-spacing:5px">SILKILINEN</td></tr>' +
+      '<tr><td style="padding:30px;font:15px/1.65 Arial,sans-serif">' +
+      '<h1 style="font:normal 29px Georgia,serif;margin:0 0 14px">A little care for your silk</h1>' +
+      '<p style="margin:0 0 18px">Here are three simple steps to keep handy for wash day.</p>' +
+      '<ol style="margin:0 0 16px;padding-left:22px">' + tipRows + '</ol>' +
+      '<p style="padding:12px 14px;background:#f0ede8;margin:0 0 20px">' + esc(fact) + '</p>' +
+      '<a style="display:inline-block;padding:11px 17px;background:#2a2218;color:#faf8f4;text-decoration:none" href="' + esc(careUrl) + '">Read the silk care guide</a>' +
+      '<p style="margin:24px 0 0">Have a care question or still waiting for your order? Reply to this email or contact <a style="color:inherit" href="mailto:' + esc(help) + '">' + esc(help) + '</a>.</p>' +
+      shop + '</td></tr><tr><td style="text-align:center;padding:16px;font:12px/1.4 Arial,sans-serif;background:#f0ede8">SILKILINEN' + footer +
+      '</td></tr></table></td></tr></table></body></html>',
+  };
+}
+
 function buildBackupAlert(err, to, occurredAt = new Date()) {
   return {
     to,
@@ -776,7 +830,7 @@ function buildCustomEmail({ subject, body }, to) {
 
 // Keep the original template builders independent from the transport. Previews
 // render those same builders with sample data and never reach the provider.
-function getBuiltInPreview(key) {
+function getBuiltInPreview(key, { shopping = false } = {}) {
   const email = 'customer@example.com';
   const studio = 'studio@example.com';
   const product = { name: 'Silk Brief', slug: 'silk-brief' };
@@ -805,6 +859,7 @@ function getBuiltInPreview(key) {
     'cart-recovery-2': () => buildCartRecoveryEmail(order, 2),
     'cart-recovery-3': () => buildCartRecoveryEmail(order, 3),
     'review-request': () => buildReviewRequest({ order, confirmUrl: 'https://example.com/receipt', reviewUrl: 'https://example.com/review' }),
+    [SILK_CARE.key]: () => buildSilkCare({ email, marketingCustomerId: shopping ? customerId : null }),
     'advisor-digest': () => buildAdvisorDigest({ recommendations: [{ priority: 'medium', category: 'Catalogue', title: 'Check new product listings', why: 'Make sure the latest pieces are easy to discover.', action: 'Review the catalogue in the admin.' }] }, studio),
     'back-in-stock': () => buildBackInStock({ email, product, size: 'M', colour: 'Ivory' }),
     'backup-failed': () => buildBackupAlert({ message: 'Example backup error', stack: 'Example stack trace' }, studio),
@@ -848,7 +903,7 @@ async function sendBackupFailure(err, recipient) {
 }
 
 module.exports = {
-  buildCustomEmail, getBuiltInPreview, sendBackupFailure, sendBackInStock, sendOrderConfirmation,
+  buildCustomEmail, buildSilkCare, getBuiltInPreview, sendBackupFailure, sendBackInStock, sendOrderConfirmation,
   sendAdminOrderNotification, sendMagicLink, sendWelcome, sendNewsletterWelcome, sendProcessingEmail,
   sendShippedEmail, sendCancelledEmail, sendDropAHint, sendCartRecoveryEmail, sendWinbackReminder,
   sendWishlistReminder, sendContactMessage, sendReviewRequest, sendAdvisorDigest,

@@ -298,6 +298,7 @@ into several files, then drifting. Each fix is the same shape: one owner + a gua
   Reviews admin and CLI. A recorded `shippedAt` starts the 21-day wait. The existing sent
   marker prevents repeat emails. The signed receipt action records `customerReceivedAt`
   separately from the carrier status and links to the existing verified review form.
+- The Silk care follow-up uses that accepted check-in timestamp to queue one email per silk order seven days later. It skips older check-ins during enrollment and pauses in Emails admin. The shopping link requires confirmed delivery and active, verified customer marketing consent at send time.
 - **Selling loop (added this session):** on-site search is recorded WITH its result
   count (`components/SearchTracker.tsx`) — zero-result searches are surfaced as unmet
   demand in the advisor + agents, and product search matches name/description/category/

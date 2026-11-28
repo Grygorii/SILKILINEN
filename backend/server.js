@@ -82,6 +82,7 @@ const { processCartRecovery } = require('./services/cartRecovery');
 const { processWishlistReminders } = require('./services/wishlistReminders');
 const { runAdvisorDigest } = require('./services/advisorDigest');
 const { processReviewRequests } = require('./services/reviewRequests');
+const { queueSilkCareFollowUps } = require('./services/silkCareFollowUp');
 const { withCronLock } = require('./services/cronLock');
 
 const app = express();
@@ -445,7 +446,11 @@ const server = app.listen(PORT, function() {
   // Delivery check-ins become due 21 days after dispatch. The hourly check
   // shares the order-level send claim with the admin and CLI.
   reviewRequestsStartTimeout = setTimeout(function() {
-    const run = () => withCronLock('reviewRequests', LOCK_TTL, () => processReviewRequests({ send: true }))
+    const run = () => withCronLock('reviewRequests', LOCK_TTL, async () => {
+      const result = await processReviewRequests({ send: true });
+      await queueSilkCareFollowUps();
+      return result;
+    })
       .then(r => { if (r && r.sent) console.log(`[review-requests] sent ${r.sent} of ${r.eligible} eligible`); })
       .catch(err => console.error('[review-requests]', err));
     run();

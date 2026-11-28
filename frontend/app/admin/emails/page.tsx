@@ -71,18 +71,31 @@ function PreviewPanel({ template, onEdit }: { template: Template; onEdit: () => 
   const [preview, setPreview] = useState<Preview>();
   const [error, setError] = useState('');
   const [width, setWidth] = useState<'desktop' | 'mobile'>('desktop');
+  const [shopping, setShopping] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
-    api.get<Preview>(endpoint + '/' + template.key + '/preview', { signal: controller.signal })
-      .then(setPreview).catch(cause => { if (!controller.signal.aborted) setError(message(cause)); });
+    const path = endpoint + '/' + template.key + '/preview' + (shopping ? '?variant=opted-in' : '');
+    api.get<Preview>(path, { signal: controller.signal })
+      .then(data => { if (!controller.signal.aborted) setPreview(data); }).catch(cause => { if (!controller.signal.aborted) setError(message(cause)); });
     return () => controller.abort();
-  }, [template.key]);
+  }, [template.key, shopping]);
+
+  function chooseVariant(next: boolean) {
+    if (next === shopping) return;
+    setPreview(undefined);
+    setError('');
+    setShopping(next);
+  }
 
   const csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; form-action \'none\'; base-uri \'none\'">';
   const document = preview?.html?.replace(/<head>/i, '<head>' + csp) || (preview?.html ? csp + preview.html : '');
   return (
     <div className={styles.dialogBody}>
+      {template.key === 'silk-care' && <div className={styles.segment} role="group" aria-label="Email variant">
+        <button type="button" aria-pressed={!shopping} onClick={() => chooseVariant(false)}>Care only</button>
+        <button type="button" aria-pressed={shopping} onClick={() => chooseVariant(true)}>With shopping link</button>
+      </div>}
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {!preview && !error && <p role="status">Loading preview…</p>}
       {preview && <>

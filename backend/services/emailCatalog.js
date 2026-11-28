@@ -1,8 +1,11 @@
+const SILK_CARE = { key: 'silk-care', trigger: 'review-request', delayDays: 7, subject: 'A little care for your SILKILINEN silk' };
+
 const catalog = {
   'order-confirmation': { name: 'Order confirmation', process: 'Order journey', timing: 'Payment confirmed', order: 10, followUp: true },
   'order-processing': { name: 'Order being prepared', process: 'Order journey', timing: 'Marked as processing', order: 20, followUp: true },
   'order-shipped': { name: 'Shipping update', process: 'Order journey', timing: 'Marked as shipped', order: 30, followUp: true },
   'review-request': { name: 'Delivery and review check-in', process: 'Order journey', timing: '21 days after shipping', order: 40 },
+  [SILK_CARE.key]: { name: 'Silk care follow-up', process: 'Order journey', timing: SILK_CARE.delayDays + ' days after delivery check-in', order: 45 },
   'order-cancelled': { name: 'Order cancellation', process: 'Order journey', timing: 'If the order is cancelled', order: 50, followUp: true },
   'magic-link': { name: 'Account sign-in link', process: 'Customer account', timing: 'When a sign-in link is requested', order: 10, pauseImpact: 'Customers using an email sign-in link will be unable to sign in while this email is paused.' },
   'account-welcome': { name: 'Account welcome', process: 'Customer account', timing: 'When an account is first created', order: 20 },
@@ -22,4 +25,4 @@ const catalog = {
 
 const followUps = new Map(Object.entries(catalog).filter(([, entry]) => entry.followUp));
 
-module.exports = { catalog, followUps };
+module.exports = { catalog, followUps, SILK_CARE };

@@ -90,7 +90,7 @@ router.get('/activity', async (req, res) => {
 router.get('/:key/preview', async (req, res) => {
   const { key } = req.params;
   const template = builtIn(key) ? null : await EmailTemplate.findOne({ key, kind: 'custom' }).lean();
-  const message = template ? buildCustomEmail(template) : builtIn(key) && getBuiltInPreview(key);
+  const message = template ? buildCustomEmail(template) : builtIn(key) && getBuiltInPreview(key, { shopping: req.query.variant === 'opted-in' });
   if (!message) return res.status(404).json({ error: 'Email template not found.' });
   const html = message.html?.replace(/\bhref=(["'])[^"']*\1/gi, 'href="#"');
   res.json({ subject: message.subject, html, text: message.text });
