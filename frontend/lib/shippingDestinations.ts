@@ -20,10 +20,10 @@ const PLACES: Record<string, [string, number, number]> = {
   ES:['Spain',-3.8,40.2], SE:['Sweden',15,62], CH:['Switzerland',8.2,46.8],
   NO:['Norway',9,62], IS:['Iceland',-19,65],
 };
-export function destinationsFor(mode: ShipmentMode, additional: readonly string[] = []): Destination[] {
+export function destinationsFor(mode: ShipmentMode, additional: readonly string[] = [], available: readonly string[] = DELIVERY_COUNTRIES): Destination[] {
   const codes = mode === 'shipped'
     ? [...new Set<string>([...CONFIRMED_DESTINATIONS, ...additional])]
-    : [...DELIVERY_COUNTRIES];
+    : available;
   return codes.filter(code => PLACES[code]).map(code => {
     const [name, longitude, latitude] = PLACES[code];
     return { code, name, longitude, latitude };

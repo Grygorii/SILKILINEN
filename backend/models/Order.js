@@ -50,6 +50,10 @@ const orderSchema = new mongoose.Schema({
   chargedTotal: { type: Number },
   shippingCost: { type: Number, default: 0 },
   shippingMethod: { type: String },
+  shippingMethodId: String,
+  shippingTracked: Boolean,
+  shippingDeliveryMin: Number,
+  shippingDeliveryMax: Number,
 
   status: {
     type: String,

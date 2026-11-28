@@ -62,7 +62,8 @@ function parseQuantity(value) {
 }
 const Expense = require('../models/Expense');
 const Customer = require('../models/Customer');
-const { calculateShipping, getTierForCountry } = require('../services/shipping');
+const { getDeliveryOptions, getTierForCountry, loadShippingOverrides } = require('../services/shipping');
+const { countryCode } = require('../config/deliveryCountries');
 const { validateDiscount, redeemDiscount } = require('../services/discounts');
 const { decrementStockForOrder, basketChecker } = require('../services/inventory');
 const { calculateTax } = require('../services/tax');
@@ -193,8 +194,31 @@ async function firePinterestCapi({ order, eventId }) {
 //
 // Returns { status, error } for a rejection, otherwise the priced order. Callers
 // map that to an HTTP response.
+function shippingSnapshot(shipping) {
+  const { id, label, tracked, deliveryMin, deliveryMax } = shipping;
+  return JSON.stringify({ id, label, tracked, deliveryMin, deliveryMax });
+}
+
+function previousShipping(meta) {
+  try {
+    const service = JSON.parse(meta?.shippingService || 'null');
+    return service && typeof service.id === 'string' && typeof service.label === 'string' ? service : null;
+  } catch {
+    return null;
+  }
+}
+
+function shippingAvailable(country, methodId) {
+  const options = getDeliveryOptions(country, 0);
+  return methodId === undefined || methodId === '' ? options.length > 0 : options.some(option => option.id === methodId);
+}
+
+function shownShipping(shipping, toCur) {
+  return { ...shipping, cost: toCur(shipping.cost) };
+}
+
 async function priceOrder(body) {
-    const { sessionId, shippingCountry, discountCode: incomingCode, attribution, email } = body;
+    const { sessionId, shippingCountry, shippingMethodId, discountCode: incomingCode, email } = body;
     let cart = null;
     let sourceItems = body.items; // direct items path
 
@@ -313,7 +337,7 @@ async function priceOrder(body) {
     collectionDiscountAmount = Math.round(collectionDiscountAmount * 100) / 100;
 
     const subtotal = validatedItems.reduce((s, i) => s + i.price * i.quantity, 0);
-    const country = shippingCountry || (cart?.shippingCountry) || 'IE';
+    const country = countryCode(shippingCountry || cart?.shippingCountry || 'IE');
 
     // Re-validate discount if present
     let discountCode = null;
@@ -337,8 +361,10 @@ async function priceOrder(body) {
     // services/orderTotals.js so it can be tested without a database. Same
     // operations in the same order; this is where the numbers shown and the
     // numbers charged are decided, so it is the one part that must be pinned.
+    await loadShippingOverrides();
+    if (!shippingAvailable(country, shippingMethodId)) return { status: 409, error: { error: 'This delivery country or service is no longer available. Choose another option.' } };
     const totals = computeTotals({
-      subtotal, collectionDiscountAmount, discountCode, discountAmount, country,
+      subtotal, collectionDiscountAmount, discountCode, discountAmount, country, shippingMethodId,
     });
     // The sale can win and drop the code, so these two are reassigned from the
     // result rather than kept as computed above.
@@ -357,7 +383,7 @@ async function priceOrder(body) {
   return {
     validatedItems, subtotal, country, cart, sessionId,
     discountCode, discountAmount, discountError, collectionDiscountAmount,
-    shipping, tax, total, dispCurrency, fxRate, toCur,
+    shipping, shippingOptions: getDeliveryOptions(country, discountedSubtotal), tax, total, dispCurrency, fxRate, toCur,
   };
 }
 
@@ -371,7 +397,9 @@ function orderSummaryOf(p) {
     discountCode: p.discountCode,
     discountAmount: toCur(p.discountAmount),
     discountError: p.discountError,
-    shipping: { cost: toCur(p.shipping.cost), label: p.shipping.label, isFree: p.shipping.isFree },
+    shipping: shownShipping(p.shipping, toCur),
+    shippingOptions: p.shippingOptions.map(option => shownShipping(option, toCur)),
+    shippingCountry: p.country,
     tax: toCur(p.tax),
     total: toCur(p.total),
     currency: p.dispCurrency,
@@ -418,6 +446,7 @@ checkoutRouter.post('/create-intent', checkoutRateLimit, async (req, res) => {
         collectionDiscountAmount: String(collectionDiscountAmount),
         shippingCost: String(shipping.cost),
         shippingCountry: country,
+        shippingService: shippingSnapshot(shipping),
         subtotal: String(subtotal),
         // EUR amounts above stay canonical; these record the charge currency.
         displayCurrency: dispCurrency,
@@ -478,7 +507,7 @@ checkoutRouter.post('/create-intent', checkoutRateLimit, async (req, res) => {
 // Keeps the same clientSecret so the mounted Elements context is preserved.
 checkoutRouter.post('/update-intent', checkoutRateLimit, async (req, res) => {
   try {
-    const { paymentIntentId, clientSecret, shippingCountry, discountCode, email } = req.body;
+    const { paymentIntentId, clientSecret, shippingCountry, shippingMethodId, discountCode, email } = req.body;
     if (!paymentIntentId || !clientSecret) {
       return res.status(400).json({ error: 'paymentIntentId and clientSecret required' });
     }
@@ -503,7 +532,8 @@ checkoutRouter.post('/update-intent', checkoutRateLimit, async (req, res) => {
     const items = unpackItems(meta);
 
     const subtotal = meta.subtotal ? parseFloat(meta.subtotal) : items.reduce((s, i) => s + i.price * i.quantity, 0);
-    const country = shippingCountry || meta.shippingCountry || 'IE';
+    const country = countryCode(shippingCountry || meta.shippingCountry || 'IE');
+    const serviceId = shippingMethodId ?? (country === meta.shippingCountry ? previousShipping(meta)?.id : undefined);
 
     let discountCodeResult = null;
     let discountAmount = 0;
@@ -530,8 +560,10 @@ checkoutRouter.post('/update-intent', checkoutRateLimit, async (req, res) => {
     // twice, and the totals SHOWN at quote could silently stop matching the
     // totals CHARGED here. That is the one drift this file cannot afford.
     const collectionDiscountAmount = meta.collectionDiscountAmount ? parseFloat(meta.collectionDiscountAmount) : 0;
+    await loadShippingOverrides();
+    if (!shippingAvailable(country, serviceId)) return res.status(409).json({ error: 'This delivery country or service is no longer available. Choose another option.' });
     const totals = computeTotals({
-      subtotal, collectionDiscountAmount, discountCode: discountCodeResult, discountAmount, country,
+      subtotal, collectionDiscountAmount, discountCode: discountCodeResult, discountAmount, country, shippingMethodId: serviceId,
     });
     discountCodeResult = totals.discountCode;
     discountAmount = totals.discountAmount;
@@ -550,6 +582,7 @@ checkoutRouter.post('/update-intent', checkoutRateLimit, async (req, res) => {
         ...meta,
         shippingCountry: country,
         shippingCost: String(ship.cost),
+        shippingService: shippingSnapshot(ship),
         discountCode: discountCodeResult || '',
         discountAmount: String(discountAmount),
       },
@@ -572,7 +605,9 @@ checkoutRouter.post('/update-intent', checkoutRateLimit, async (req, res) => {
         discountCode: discountCodeResult,
         discountAmount: toCur(discountAmount),
         discountError,
-        shipping: { cost: toCur(ship.cost), label: ship.label, isFree: ship.isFree },
+        shipping: shownShipping(ship, toCur),
+        shippingOptions: getDeliveryOptions(country, discountedSubtotal).map(option => shownShipping(option, toCur)),
+        shippingCountry: country,
         tax: toCur(tax),
         total: toCur(total),
         currency: dispCurrency,
@@ -621,7 +656,7 @@ async function confirmOrder(req, res) {
     // upper transit bound) so Google doesn't email the review survey before
     // the parcel could realistically have arrived.
     const tier = getTierForCountry(country);
-    const transitMax = tier?.deliveryMax || 21;
+    const transitMax = previousShipping(intent.metadata)?.deliveryMax ?? tier?.deliveryMax ?? 21;
     const HANDLING_DAYS = 2;
     const created = new Date((intent.created || Math.floor(Date.now() / 1000)) * 1000);
     const eta = new Date(created.getTime() + (HANDLING_DAYS + transitMax) * 24 * 60 * 60 * 1000);
@@ -758,7 +793,8 @@ webhookRouter.post('/', express.raw({ type: 'application/json' }), async (req, r
       // four lines, and calculateShipping was called twice for one answer.)
       const fallback = computeTotals({ subtotal, discountCode, discountAmount, country });
       const shippingCost = meta.shippingCost ? parseFloat(meta.shippingCost) : fallback.shipping.cost;
-      const shipping = { cost: shippingCost, label: fallback.shipping.label };
+      const shipping = previousShipping(meta);
+      const shippingLabel = shipping?.label || getTierForCountry(country)?.label || fallback.shipping.label;
       // Order economics stay EUR-canonical (so all reporting stays single-currency);
       // record the charge currency + the amount actually charged separately.
       const total = fallback.discountedSubtotal + shippingCost;
@@ -795,7 +831,11 @@ webhookRouter.post('/', express.raw({ type: 'application/json' }), async (req, r
         exchangeRate,
         chargedTotal,
         shippingCost: shippingCost,
-        shippingMethod: shipping.label,
+        shippingMethod: shippingLabel,
+        shippingMethodId: shipping?.id,
+        shippingTracked: shipping?.tracked ?? undefined,
+        shippingDeliveryMin: shipping?.deliveryMin,
+        shippingDeliveryMax: shipping?.deliveryMax,
         status: 'paid',
         browserSessionId,
         locale: ['en', 'de', 'fr', 'it', 'es'].includes(meta.locale) ? meta.locale : undefined,

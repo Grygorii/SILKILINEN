@@ -7,3 +7,28 @@ export const DELIVERY_COUNTRIES = [
   'US', 'CA', 'AU', 'NZ',
   'CH', 'NO', 'IS',
 ] as const;
+
+export type PublicDeliveryMethod = {
+  id: string;
+  label: string;
+  cost: number;
+  deliveryMin: number;
+  deliveryMax: number;
+  tracked: boolean | null;
+  freeThreshold: number | null;
+};
+
+export type PublicDelivery = {
+  destinations: { country: string; region: string; methods: PublicDeliveryMethod[] }[];
+  universalFreeThreshold: number | null;
+};
+
+const regions = new Intl.DisplayNames(['en-GB'], { type: 'region' });
+
+export function deliveryCountryName(code: string) {
+  return /^[A-Z]{2}$/.test(code) ? regions.of(code) || code : code;
+}
+
+export function byDeliveryCountryName(a: string, b: string) {
+  return deliveryCountryName(a).localeCompare(deliveryCountryName(b));
+}

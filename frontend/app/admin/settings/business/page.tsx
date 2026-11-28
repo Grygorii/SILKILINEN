@@ -13,12 +13,11 @@ type Settings = {
   supportEmail: string;
   brandTagline: string;
   brandLocation: string;
-  freeShippingThreshold: number;
 };
 
 const EMPTY: Settings = {
   welcomeOfferPercent: 10, welcomeOfferCode: 'SILK10',
-  supportEmail: '', brandTagline: '', brandLocation: '', freeShippingThreshold: 150,
+  supportEmail: '', brandTagline: '', brandLocation: '',
 };
 
 const label: React.CSSProperties = { display: 'block', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--admin-ink-muted)', margin: '16px 0 6px' };
@@ -95,10 +94,7 @@ export default function BusinessSettingsPage() {
             <label style={label}>Location</label>
             <input style={input} value={s.brandLocation} onChange={e => set('brandLocation', e.target.value)} />
 
-            <label style={label}>Free shipping threshold (€)</label>
-            <input style={{ ...input, maxWidth: 140 }} type="number" min={0} value={s.freeShippingThreshold}
-              onChange={e => set('freeShippingThreshold', Number(e.target.value))} />
-            <p style={hint}>Display only — the actual per-region free thresholds live in Settings → Shipping.</p>
+            <p style={{ ...hint, marginTop: 16 }}>Manage delivery rates and free shipping in <Link href="/admin/settings/shipping">Delivery Costs</Link>.</p>
 
             <div style={{ marginTop: 24 }}>
               <button onClick={save} disabled={saving}

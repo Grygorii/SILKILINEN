@@ -1,129 +1,93 @@
-.header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
+.page {
+  --delivery-accent: #725331;
+  --delivery-tint: #f6f0e6;
+  max-width: 1100px;
+  margin: 0 auto;
+  color: var(--admin-ink);
+  padding-bottom: 24px;
 }
-
-.title {
-  font-size: 22px;
-  font-weight: 500;
-  margin: 0 0 4px;
-  color: var(--color-ink);
-}
-
-.subtitle {
-  font-size: 13px;
-  color: var(--color-ink-muted);
-  margin: 0;
-  max-width: 60ch;
-}
-
-.headerBtns {
-  display: flex;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.saveBtn {
-  padding: 9px 18px;
-  font-size: 13px;
-  border: 1px solid var(--color-ink);
-  background: var(--color-ink);
-  color: var(--admin-surface);
-  cursor: pointer;
-}
-.saveBtn:disabled { opacity: 0.5; cursor: default; }
-
-.resetBtn {
-  padding: 9px 14px;
-  font-size: 13px;
-  border: 1px solid var(--color-line);
+.header, .cardHeader { display: flex; gap: 12px; align-items: center; }
+.header { margin-bottom: 24px; }
+.header svg { color: var(--delivery-accent); flex: 0 0 auto; }
+.header h1, .page h2 { margin: 0; font-family: Georgia, serif; font-weight: 400; }
+.header h1 { font-size: clamp(31px, 4vw, 43px); }
+.page h2 { font-size: 23px; }
+.page p { margin: 5px 0 0; font-size: 13px; line-height: 1.5; color: var(--admin-ink-muted); }
+.offer, .card, .addCountry {
+  border: 1px solid var(--admin-line);
   background: var(--admin-surface);
-  color: var(--color-ink-muted);
-  cursor: pointer;
+  border-radius: 8px;
+  padding: clamp(13px, 2.1vw, 21px);
 }
-.resetBtn:disabled { opacity: 0.5; cursor: default; }
-
-.muted { font-size: 13px; color: var(--color-ink-muted); }
-
-.card {
-  background: var(--admin-surface);
-  border: 1px solid var(--color-line);
-  padding: 18px;
-  margin-bottom: 14px;
-}
-
-.cardHead {
+.offer { background: var(--delivery-tint); }
+.offerControls, .countryBar, .addCountry, .actions, .methodControls {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
+  flex-wrap: wrap;
   gap: 10px;
 }
-
-.tierName {
-  font-size: 16px;
-  font-weight: 500;
-  margin: 0;
-  color: var(--color-ink);
-}
-
-.customPill {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  padding: 2px 8px;
-  border-radius: 10px;
-  background: var(--admin-warning-soft);
-  color: var(--admin-warning);
-}
-
-.countries {
-  font-size: 11px;
-  color: var(--color-ink-muted);
-  margin: 4px 0 14px;
-  letter-spacing: 0.3px;
-}
-
-.fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 14px;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.fieldLabel {
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--color-ink-muted);
-}
-
-.inputWrap {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.affix {
-  font-size: 13px;
-  color: var(--color-ink-muted);
-}
-
-.numInput {
+.offerControls { margin-top: 14px; }
+.offerControls .check { align-self: center; }
+.page .field { display: grid; gap: 4px; font-size: 12px; color: var(--admin-ink-muted); min-width: 0; }
+.page :is(input:not([type=checkbox]), select) {
+  min-height: 37px;
+  min-width: 0;
   width: 100%;
-  max-width: 110px;
-  padding: 8px 10px;
-  font-size: 13px;
-  border: 1px solid var(--color-line);
+  box-sizing: border-box;
+  padding: 7px 9px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--admin-ink);
+  background: var(--admin-surface);
+  border: 1px solid var(--admin-line);
+  border-radius: 5px;
 }
+.page input[type=checkbox] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--delivery-accent);
+}
+.page :is(button, input, select):focus-visible { outline: 2px solid var(--delivery-accent); outline-offset: 3px; }
+.check { display: inline-flex; gap: 6px; align-items: center; color: var(--admin-ink); font-size: 13px; min-height: 33px; }
+.primary, .secondary, .textButton, .tabs button { font: inherit; cursor: pointer; font-size: 13px; }
+.primary, .secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  min-height: 37px;
+  border: 1px solid var(--admin-line);
+  border-radius: 5px;
+  font-weight: 600;
+}
+.primary { background: var(--admin-ink); border-color: var(--admin-ink); color: var(--admin-surface); }
+.secondary { background: var(--admin-surface); color: var(--admin-ink); }
+.primary:hover { opacity: .85; }
+.secondary:hover { background: var(--delivery-tint); }
+.page button:disabled { opacity: .5; cursor: default; }
+.textButton { background: none; border: 0; color: var(--delivery-accent); text-decoration: underline; text-underline-offset: 3px; padding: 6px 0; }
+.tabs { display: flex; margin: 19px 0 15px; gap: 20px; border-bottom: 1px solid var(--admin-line); }
+.tabs button { background: none; color: var(--admin-ink-muted); border: 0; border-bottom: 2px solid transparent; padding: 9px 1px; }
+.tabs button[aria-pressed=true] { color: var(--admin-ink); border-bottom-color: var(--delivery-accent); font-weight: 600; }
+.countryBar, .addCountry { margin-bottom: 12px; }
+.countryBar .field, .addCountry .field { width: min(100%, 260px); }
+.cardHeader { justify-content: space-between; align-items: flex-start; flex-wrap: wrap; }
+.methods { display: grid; gap: 11px; margin-top: 12px; }
+.method { border: 1px solid var(--admin-line); border-radius: 6px; margin: 0; min-width: 0; padding: 10px 12px 12px; }
+.method legend { padding: 0 4px; font-size: 13px; font-weight: 600; max-width: 100%; overflow-wrap: anywhere; }
+.methodFields { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 10px; }
+.methodControls { align-items: center; margin-top: 8px; }
+.methodControls .secondary { min-height: 30px; font-size: 12px; }
+.actions { justify-content: flex-end; margin-top: 12px; }
+.page p.hint { margin-top: 12px; }
+.page p.error, .page p.notice { padding: 8px 10px; margin: 9px 0; border-radius: 4px; }
+.page p.error { color: #81392d; background: #fae9e4; }
+.page p.notice { color: var(--delivery-accent); background: var(--delivery-tint); }
 
-.defaultNote {
-  font-size: 11px;
-  color: var(--color-ink-muted);
+@media (max-width: 650px) {
+  .methodFields { grid-template-columns: 1fr 1fr; }
+  .methodControls { gap: 5px 10px; }
+  .actions { justify-content: flex-start; }
 }

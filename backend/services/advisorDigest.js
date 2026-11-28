@@ -40,7 +40,8 @@ async function runAdvisorDigest({ force = false } = {}) {
   }
 
   const recommendations = await buildRecommendations();
-  await sendAdvisorDigest({ recommendations, generatedAt: new Date().toISOString() });
+  const sent = await sendAdvisorDigest({ recommendations, generatedAt: new Date().toISOString() });
+  if (!sent) return { sent: false, reason: 'Weekly priorities email is paused.' };
   await setLastSentAt(new Date());
   return { sent: true, count: recommendations.length };
 }

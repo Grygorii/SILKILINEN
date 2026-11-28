@@ -5,6 +5,7 @@ const { signReceiptToken } = require('../utils/reviewToken');
 const { SHIPMENT_STATUSES } = require('../utils/orderStates');
 const { siteUrl } = require('../config/site');
 const { sendReviewRequest } = require('./email');
+const { isEmailPaused } = require('./emailDelivery');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WAIT_MS = 21 * DAY_MS;
@@ -17,6 +18,8 @@ async function processReviewRequests({ send = true, now = new Date() } = {}) {
   if (send && !process.env.RESEND_API_KEY) {
     return { ran: false, reason: 'RESEND_API_KEY not set' };
   }
+
+  if (send && await isEmailPaused('review-request')) return { ran: false, reason: 'Delivery check-in is paused' };
 
   const due = {
     status: { $in: SHIPMENT_STATUSES },
@@ -52,11 +55,18 @@ async function processReviewRequests({ send = true, now = new Date() } = {}) {
       if (!order) { summary.skipped++; continue; }
 
       const token = signReceiptToken(order);
-      await sendReviewRequest({
+      const sent = await sendReviewRequest({
         order,
         confirmUrl: siteUrl(`/write-review?receipt=1#${token}`),
         reviewUrl: siteUrl(`/write-review?receipt=review#${token}`),
       });
+      if (!sent) {
+        const unset = { reviewRequestClaimedAt: 1 };
+        if (order.reviewRequestStartedAt?.getTime() === claimedAt.getTime()) unset.reviewRequestStartedAt = 1;
+        await Order.updateOne({ _id, reviewRequestClaimedAt: claimedAt }, { $unset: unset });
+        summary.skipped++;
+        continue;
+      }
       const saved = await Order.updateOne(
         { _id, reviewRequestSentAt: null, reviewRequestClaimedAt: claimedAt },
         { $set: { reviewRequestSentAt: new Date() }, $unset: { reviewRequestClaimedAt: 1 } }

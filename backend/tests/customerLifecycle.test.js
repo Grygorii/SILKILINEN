@@ -134,6 +134,26 @@ describe('guest orders → customer profile → admin list and detail', () => {
   });
 });
 describe('response boundaries and real HTTP contracts', () => {
+  it('finds orders by recipient or displayed reference and filters the dispatch queue', async () => {
+    const gift = await makeOrder({ orderNumber: 'SL-202611-GIFT', shippingAddress: { name: 'Gift Recipient', country: 'IE' } });
+    const legacy = await makeOrder({ status: 'processing' });
+    await makeOrder({ status: 'shipped', orderNumber: 'SL-202611-SENT' });
+    const search = async term => {
+      const query = new URLSearchParams({ search: term });
+      const response = await request('/api/orders?' + query);
+      expect(response.status).toBe(200);
+      return (await response.json()).orders.map(order => order._id);
+    };
+    expect(await search('#sl-202611-gift')).toEqual([String(gift._id)]);
+    expect(await search('Gift Recipient')).toEqual([String(gift._id)]);
+    expect(await search('#' + String(legacy._id).slice(-8).toUpperCase())).toEqual([String(legacy._id)]);
+    expect(await search(String(legacy._id))).toEqual([String(legacy._id)]);
+
+    const queue = await (await request('/api/orders?status=paid,processing')).json();
+    expect(queue.orders.map(order => order.status).sort()).toEqual(['paid', 'processing']);
+  });
+
+
   it('keeps authentication material out of admin list, detail, and update responses', async () => {
     const c = await Customer.create({ email: 'buyer@example.test', passwordHash: 'private-hash', emailVerificationToken: 'private-token', passwordResetToken: 'private-reset' });
     for (const [path, options] of [[`/api/admin/customers`, {}], [`/api/admin/customers/${c._id}`, {}], [`/api/admin/customers/${c._id}`, { method: 'PUT', body: { firstName: 'Edited' } }]]) {

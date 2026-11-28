@@ -105,6 +105,7 @@ or change an invariant, update the relevant line here in the same commit.
   success.
   Notable: `seedProductReviews.js --reset` (panties-focused, fresh dates), `seedLibrary.js`.
 - **services/** — business logic + the AI agents above.
+- **Email admin** (/admin/emails, /api/admin/emails): email.js renders and emailDelivery.js gates and records outbound Resend sends. EmailTemplate stores pause states and custom drafts. EmailActivity holds recipients, outcomes and delayed order follow-ups. emailFollowUps.js claims due jobs atomically and revalidates the order before delivery.
 
 ## Frontend layout
 - **app/(shop)/** — storefront. `layout.tsx` mounts InlineEditProvider + SiteBreadcrumbs +
@@ -187,17 +188,7 @@ or change an invariant, update the relevant line here in the same commit.
 ## One-owner invariants (the anti-drift rules)
 The recurring bug in this codebase is **duplicated truth** — the same fact copied
 into several files, then drifting. Each fix is the same shape: one owner + a guard.
-- **Shipping rates/thresholds:** `backend/services/shipping.js` (admin-overridable)
-  is the ONLY source, served publicly by `/api/shipping`. The storefront reads it —
-  `lib/shippingSchema.ts` (Product JSON-LD) and `lib/useFreeShipping.ts` (cart bar,
-  PDP copy). Never hardcode `150`. It had drifted: JSON-LD told Google free shipping
-  at €250/€200/€300 while checkout gave it at €150 — a merchant-listing mismatch.
-  ⚠️ ONE mirror survives: `frontend/lib/shippingFallback.ts`, rendered only when `/api/shipping`
-  is unreachable (a page with no rates is worse than last-known figures). Two things keep it
-  honest — `backend/tests/shippingFallback.test.js` compares it to the backend DEFAULTS every
-  CI run, and the page states the figures are indicative when it falls back, because live
-  rates are defaults + admin overrides so an edited rate makes the mirror stale by
-  construction and no test can catch that.
+- **Delivery Costs** (/admin/settings/shipping): backend/services/shipping.js owns country availability, service prices and the free-delivery policy. Existing regional overrides remain the defaults for countries without custom services. /api/shipping feeds checkout, account address choices, delivery copy and Product JSON-LD. Checkout totals use the selected service and the subtotal after discounts; Stripe metadata preserves the purchased service for the order and delivery estimate. The public shipping page marks fallback rates as indicative and omits free-delivery offers during an outage.
 - **Site origin (backend):** `backend/config/site.js` — `SITE_URL` / `siteUrl(path)`.
   Env-driven (`FRONTEND_URL`), normalised: trailing slash stripped and apex→www so
   nothing links through the 301. It was written 14 times in two forms; customer

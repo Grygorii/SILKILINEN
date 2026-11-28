@@ -1,37 +1,35 @@
 import styles from './page.module.css';
 import { SITE } from '@/lib/i18n';
-import { FALLBACK_TIERS, type ShippingTier } from '@/lib/shippingFallback';
+import { FALLBACK_TIERS } from '@/lib/shippingFallback';
+import { deliveryCountryName, type PublicDelivery, type PublicDeliveryMethod } from '@/lib/deliveryCountries';
+import { getShippingPolicy } from '@/lib/shippingSchema';
 
 export const metadata = {
   alternates: { canonical: `${SITE}/shipping` },
   title: 'Shipping',
-  description: 'Shipping rates, delivery times, and free shipping thresholds for SILKILINEN. Ships worldwide from Donegal, Ireland.',
+  description: 'SILKILINEN delivery countries, shipping costs, and estimated delivery times.',
 };
 
 
-// Region display name + any editorial suffix the page has always shown.
-const DISPLAY: Record<string, string> = { Worldwide: 'Rest of world' };
-const DELIVERY_NOTE: Record<string, string> = { 'United Kingdom': ' (from Derry, no customs)' };
+type RateRow = PublicDeliveryMethod & { region: string; countries: string[] };
 
-// `live` distinguishes the two outcomes. The old version returned the fallback
-// on failure and told nobody, so a stale rate was presented with exactly the
-// confidence of a current one — on the page whose whole job is telling a
-// customer what they will be charged.
-async function getRates(): Promise<{ tiers: ShippingTier[]; live: boolean }> {
-  try {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/shipping`, { next: { revalidate: 300 } });
-    if (!res.ok) return { tiers: FALLBACK_TIERS, live: false };
-    const data = await res.json();
-    return Array.isArray(data.tiers) && data.tiers.length
-      ? { tiers: data.tiers, live: true }
-      : { tiers: FALLBACK_TIERS, live: false };
-  } catch {
-    return { tiers: FALLBACK_TIERS, live: false };
+function rateRows(policy: PublicDelivery | null): RateRow[] {
+  if (!policy) return FALLBACK_TIERS.map(tier => ({ ...tier, id: 'standard', label: 'Standard delivery', region: tier.label, countries: [], tracked: null, freeThreshold: null }));
+  const rows = new Map<string, RateRow>();
+  for (const destination of policy.destinations) {
+    for (const method of destination.methods) {
+      const key = JSON.stringify([destination.region, method.label, method.cost, method.tracked, method.deliveryMin, method.deliveryMax, method.freeThreshold]);
+      const existing = rows.get(key);
+      if (existing) existing.countries.push(destination.country);
+      else rows.set(key, { ...method, region: destination.region, countries: [destination.country] });
+    }
   }
+  return [...rows.values()];
 }
 
 export default async function ShippingPage() {
-  const { tiers, live } = await getRates();
+  const policy = await getShippingPolicy();
+  const rows = rateRows(policy);
   return (
     <main className={styles.page}>
       <div className={styles.inner}>
@@ -58,29 +56,32 @@ export default async function ShippingPage() {
         </section>
 
         <section className={styles.section}>
-          <h2>Shipping rates &amp; free shipping</h2>
+          <h2>Shipping rates</h2>
+          {rows.length === 0 ? <p>Delivery is currently unavailable.</p> : (
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
                 <tr>
-                  <th>Region</th>
+                  <th>Destinations</th>
+                  <th>Service</th>
                   <th>Cost</th>
-                  <th>Free shipping over</th>
+                  <th>Free from</th>
                   <th>Estimated delivery</th>
                 </tr>
               </thead>
               <tbody>
-                {tiers.map(t => (
-                  <tr key={t.label}>
-                    <td>{DISPLAY[t.label] || t.label}</td>
-                    <td>€{t.cost.toFixed(2)}</td>
-                    <td>€{t.freeThreshold}</td>
-                    <td>{t.deliveryMin}–{t.deliveryMax} business days{DELIVERY_NOTE[t.label] || ''}</td>
+                {rows.map((row, index) => (
+                  <tr key={row.region + '-' + row.id + '-' + index}>
+                    <td><strong>{row.region === 'Worldwide' && row.countries.length ? 'Other destinations' : row.region}</strong>{row.countries.length > 0 && <p>{row.countries.map(deliveryCountryName).sort().join(', ')}</p>}</td>
+                    <td>{row.label}{row.tracked === true ? ' · Tracked' : row.tracked === false ? ' · Untracked' : ''}</td>
+                    <td>{row.cost === 0 ? 'Free' : '€' + row.cost.toFixed(2)}</td>
+                    <td>{row.freeThreshold === null ? '—' : '€' + row.freeThreshold.toFixed(2)}</td>
+                    <td>{row.deliveryMin === row.deliveryMax ? row.deliveryMin : row.deliveryMin + '–' + row.deliveryMax} business days</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </div>)}
           <p className={styles.note}>
             Delivery times are estimates and may vary during busy periods.
           </p>
@@ -88,7 +89,7 @@ export default async function ShippingPage() {
               quiet line; not saying so means a figure that may be out of date
               is presented with exactly the confidence of a current one, on the
               page whose entire job is telling a customer what they will pay. */}
-          {!live && (
+          {!policy && (
             <p className={styles.note}>
               These figures are indicative — we couldn’t load our current rates just now.
               The exact cost for your address is always shown at checkout before you pay.
@@ -99,8 +100,7 @@ export default async function ShippingPage() {
         <section className={styles.section}>
           <h2>Tracking</h2>
           <p>
-            Once your order ships, you&apos;ll receive an email with tracking details. You can
-            follow your parcel from our hands to yours.
+            If your service includes tracking, you can find the details in your shipping email and in your customer account once the parcel is dispatched.
           </p>
         </section>
 

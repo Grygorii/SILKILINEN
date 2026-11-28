@@ -14,3 +14,15 @@ export function orderMoney(
   const rate = Number(order?.exchangeRate) || 1;
   return `${sym}${((Number(eur) || 0) * rate).toFixed(2)}`;
 }
+
+export function orderTotalMoney(order: {
+  displayCurrency?: string; exchangeRate?: number; chargedTotal?: number;
+  total?: number; subtotal?: number; discountAmount?: number; shippingCost?: number;
+}) {
+  if (typeof order.chargedTotal === 'number' && Number.isFinite(order.chargedTotal)) {
+    const currency = (order.displayCurrency || 'EUR').toUpperCase();
+    return (SYMBOL[currency] || '€') + order.chargedTotal.toFixed(2);
+  }
+  const total = order.total ?? Math.max(0, (order.subtotal ?? 0) - (order.discountAmount ?? 0)) + (order.shippingCost ?? 0);
+  return orderMoney(order, total);
+}

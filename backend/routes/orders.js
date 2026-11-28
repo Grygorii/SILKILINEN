@@ -7,6 +7,7 @@ router.param('id', (req, res, next, id) => {
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 const Order = require('../models/Order');
 const { syncAfterOrderChange } = require('../services/customerOrders');
+const { escapeRegex } = require('../utils/customerIdentity');
 const { PURCHASE_STATUSES, netOrderSpend } = require('../utils/customerOrderStats');
 const { requireAuth } = require('../middleware/auth');
 const { recordAudit } = require('../services/auditLog');
@@ -212,10 +213,17 @@ router.get('/', requireAuth, async function(req, res) {
       const statuses = status.split(',').filter(s => VALID_STATUSES.includes(s));
       if (statuses.length) filter.status = { $in: statuses };
     }
-    if (search) {
-      const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const re = new RegExp(escaped, 'i');
-      filter.$or = [{ customerName: re }, { customerEmail: re }];
+    const searchText = typeof search === 'string' ? search.trim() : '';
+    if (searchText) {
+      const orderRef = searchText.replace(/^#\s*/, '');
+      const buyer = new RegExp(escapeRegex(searchText), 'i');
+      filter.$or = [{ customerName: buyer }, { customerEmail: buyer }, { 'shippingAddress.name': buyer }];
+      if (orderRef) filter.$or.push({ orderNumber: new RegExp(escapeRegex(orderRef), 'i') });
+      if (/^[0-9a-f]{24}$/i.test(orderRef)) filter.$or.push({ _id: orderRef });
+      if (/^[0-9a-f]{8}$/i.test(orderRef)) {
+        // Older orders display the final eight digits of their ObjectId.
+        filter.$or.push({ $expr: { $regexMatch: { input: { $toString: '$_id' }, regex: orderRef + '$', options: 'i' } } });
+      }
     }
     if (from || to) {
       filter.createdAt = {};
@@ -398,7 +406,8 @@ router.post('/:id/recovery-email', requireAuth, async function(req, res) {
     const sentSeqs = new Set((order.recoveryEmails || []).map(r => r.seq));
     const seq = req.body.seq ? Number(req.body.seq) : ([1, 2, 3].find(s => !sentSeqs.has(s)) || 3);
 
-    await sendCartRecoveryEmail(order, seq);
+    if (![1, 2, 3].includes(seq)) return res.status(400).json({ error: 'Choose recovery email 1, 2 or 3' });
+    if (!(await sendCartRecoveryEmail(order, seq))) return res.status(409).json({ error: 'This recovery email is paused or email is unavailable' });
     const updated = await Order.findByIdAndUpdate(
       req.params.id,
       { $push: { recoveryEmails: { seq, sentAt: new Date() } } },

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
-  LayoutDashboard, Package, FileText, Users,
+  LayoutDashboard, Package, FileText, Mail, Users,
   Megaphone, Settings, Menu, Bell, X, Layers, Tag, BookOpen, BookMarked, Share2,
   Folder, Gift, Activity, Image as ImageIcon, ShoppingBag, Star, Upload, Boxes, Truck, Sparkles, Zap, Search, Percent, Eye, Workflow, Gem, Library, Plug, Target, Pin, Languages, Heart,
 } from 'lucide-react';
@@ -30,6 +30,8 @@ const NAV: NavEntry[] = [
   { label: 'Dashboard',  href: '/admin',           icon: LayoutDashboard, exact: true },
   { label: 'Orders',     href: '/admin/orders',    icon: ShoppingBag },
   { label: 'Customers',  href: '/admin/customers', icon: Users },
+  { label: 'Emails',     href: '/admin/emails',    icon: Mail },
+  { label: 'Delivery Costs', href: '/admin/settings/shipping', icon: Truck },
   { label: 'Reviews',    href: '/admin/reviews',   icon: Star },
   { label: 'Inventory',  href: '/admin/inventory', icon: Boxes },
   // Renamed from "Journeys": auditAgents.js also has a "journeys" agent, which
@@ -73,7 +75,6 @@ const NAV: NavEntry[] = [
   { label: 'Reports',    href: '/admin/finance/reports',   icon: BookMarked },
   { section: 'Settings' },
   { label: 'Business & offers', href: '/admin/settings/business', icon: Percent },
-  { label: 'Shipping',   href: '/admin/settings/shipping', icon: Truck },
   { label: 'FAQ',        href: '/admin/settings/faq',      icon: BookOpen },
   { label: 'Size guide', href: '/admin/settings/size-guide', icon: BookMarked },
   { label: 'Connections', href: '/admin/connections', icon: Plug },

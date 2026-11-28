@@ -3,6 +3,8 @@
 import { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
 import AdminLayout from '@/components/AdminLayout';
+import { orderReference, type ShippingAddress } from '@/lib/orderDelivery';
+import OrderDeliveryAddress from '../_components/OrderDeliveryAddress';
 import styles from './page.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -38,10 +40,7 @@ type Order = {
   customerName: string | null;
   customerEmail: string | null;
   customerPhone: string | null;
-  shippingAddress: {
-    line1?: string; line2?: string; city?: string;
-    state?: string; postalCode?: string; country?: string;
-  } | null;
+  shippingAddress: ShippingAddress | null;
   items: OrderItem[];
   subtotal?: number;
   discountCode?: string;
@@ -49,6 +48,9 @@ type Order = {
   total: number;
   shippingCost: number;
   shippingMethod: string | null;
+  shippingTracked?: boolean;
+  shippingDeliveryMin?: number;
+  shippingDeliveryMax?: number;
   status: string;
   statusHistory: StatusHistoryEntry[];
   trackingNumber?: string;
@@ -89,12 +91,6 @@ function formatDate(iso: string | undefined) {
     day: 'numeric', month: 'short', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   });
-}
-
-function formatAddress(addr: Order['shippingAddress']) {
-  if (!addr) return '—';
-  return [addr.line1, addr.line2, addr.city, addr.state, addr.postalCode, addr.country]
-    .filter(Boolean).join(', ');
 }
 
 export default function AdminOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -187,7 +183,7 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
       const res = await fetch(`${API}/api/orders/${id}/tracking`, {
         method: 'PUT',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': '1' },
         body: JSON.stringify({ trackingNumber, trackingUrl, carrier, estimatedDelivery: estimatedDelivery || null }),
       });
       if (res.ok) {
@@ -210,7 +206,7 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
    */
   async function markAsShipped() {
     if (!order) return;
-    if (!trackingNumber.trim()) {
+    if (!trackingNumber.trim() && order.shippingTracked !== false) {
       setTrackingMsg('Add a tracking number first.');
       return;
     }
@@ -222,7 +218,7 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
       const trackRes = await fetch(`${API}/api/orders/${id}/tracking`, {
         method: 'PUT',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': '1' },
         body: JSON.stringify({ trackingNumber, trackingUrl, carrier, estimatedDelivery: estimatedDelivery || null }),
       });
       if (!trackRes.ok) {
@@ -232,8 +228,8 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
       const statusRes = await fetch(`${API}/api/orders/${id}/status`, {
         method: 'PUT',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'shipped', note: statusNote || `Shipped via ${carrier || 'carrier'} (${trackingNumber})`, sendEmail }),
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': '1' },
+        body: JSON.stringify({ status: 'shipped', note: statusNote || ('Shipped via ' + (carrier || order.shippingMethod || 'carrier') + (trackingNumber ? ' (' + trackingNumber + ')' : '')), sendEmail }),
       });
       const data = await statusRes.json();
       if (statusRes.ok) {
@@ -306,7 +302,7 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
   if (loading) return <AdminLayout active="orders"><p className={styles.loading}>Loading…</p></AdminLayout>;
   if (!order) return <AdminLayout active="orders"><p className={styles.empty}>Order not found.</p></AdminLayout>;
 
-  const shortId = String(order._id).slice(-8).toUpperCase();
+  const reference = orderReference(order);
   const badgeClass = STATUS_BADGE[order.status] || styles.badgePending;
 
   return (
@@ -314,7 +310,7 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
       <div className={styles.topBar}>
         <button className={styles.backBtn} onClick={() => router.push('/admin/orders')}>← Orders</button>
         <div className={styles.orderTitle}>
-          <h2>Order #{shortId}</h2>
+          <h2>Order #{reference}</h2>
           <span className={`${styles.badge} ${badgeClass}`}>{order.status}</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginLeft: 'auto' }}>
@@ -330,6 +326,20 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
         </div>
       </div>
 
+      <section className={styles.deliveryOverview} aria-labelledby="order-delivery-address">
+        <div>
+          <h3 id="order-delivery-address" className={styles.cardTitle}>Delivery address</h3>
+          <OrderDeliveryAddress address={order.shippingAddress} customerName={order.customerName} reference={reference} />
+        </div>
+        <div className={styles.deliveryService}>
+          <h3 className={styles.cardTitle}>Delivery service</h3>
+          <p>{order.shippingMethod || 'Service unspecified'}</p>
+          {order.trackingNumber && <p>Tracking <strong>{order.trackingNumber}</strong></p>}
+          {!order.trackingNumber && order.shippingTracked === false && <p>Untracked service</p>}
+          {!order.trackingNumber && order.shippingTracked === true && <p>Tracking number pending</p>}
+          <a href="#order-dispatch">Open dispatch details ↓</a>
+        </div>
+      </section>
       <div className={styles.grid}>
 
         {/* Left column */}
@@ -369,10 +379,10 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
                   <span>−€{(order.discountAmount ?? 0).toFixed(2)}</span>
                 </div>
               )}
-              {(order.shippingCost ?? 0) > 0 && (
+              {(order.shippingCost > 0 || order.shippingMethod) && (
                 <div className={styles.totalRow}>
                   <span>Shipping{order.shippingMethod ? ` (${order.shippingMethod})` : ''}</span>
-                  <span>€{order.shippingCost.toFixed(2)}</span>
+                  <span>{order.shippingCost ? '€' + order.shippingCost.toFixed(2) : 'Free'}</span>
                 </div>
               )}
               <div className={`${styles.totalRow} ${styles.totalRowFinal}`}>
@@ -383,8 +393,8 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
           </section>
 
           {/* Tracking */}
-          <section className={styles.card}>
-            <h3 className={styles.cardTitle}>Tracking</h3>
+          <section id="order-dispatch" className={styles.card}>
+            <h3 className={styles.cardTitle}>Dispatch and tracking</h3>
             {order.customerReceivedAt && (
               <div className={styles.infoRow}><span>Customer confirmed receipt</span><span>{formatDate(order.customerReceivedAt)}</span></div>
             )}
@@ -500,7 +510,6 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
               <div className={styles.infoRow}><span>Name</span><span>{order.customerName || '—'}</span></div>
               <div className={styles.infoRow}><span>Email</span><span>{order.customerEmail || '—'}</span></div>
               {order.customerPhone && <div className={styles.infoRow}><span>Phone</span><span>{order.customerPhone}</span></div>}
-              <div className={styles.infoRow}><span>Address</span><span>{formatAddress(order.shippingAddress)}</span></div>
             </div>
           </section>
 

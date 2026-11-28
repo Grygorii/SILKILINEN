@@ -28,7 +28,7 @@ const { calculateTax } = require('./tax');
  * @param {number} p.discountAmount           that code's amount (already clamped by services/discounts)
  * @param {string} p.country                  shipping destination, for rate + tax
  */
-function computeTotals({ subtotal, collectionDiscountAmount = 0, discountCode = null, discountAmount = 0, country }) {
+function computeTotals({ subtotal, collectionDiscountAmount = 0, discountCode = null, discountAmount = 0, country, shippingMethodId }) {
   let code = discountCode;
   let amount = discountAmount;
 
@@ -49,7 +49,7 @@ function computeTotals({ subtotal, collectionDiscountAmount = 0, discountCode = 
 
   // Shipping is charged on the DISCOUNTED subtotal, so a discount that drops the
   // order under the free-shipping threshold correctly reinstates the fee.
-  const shipping = calculateShipping(country, discountedSubtotal);
+  const shipping = calculateShipping(country, discountedSubtotal, shippingMethodId);
   const tax = calculateTax(discountedSubtotal, country);
 
   // Tax is NOT added: EU B2C prices are VAT-inclusive, so it is reported for the

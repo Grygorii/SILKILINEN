@@ -1,0 +1,49 @@
+.address {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.recipient { font-size: 13px; font-weight: 600; color: var(--admin-ink); }
+.locality { font-size: 12px; color: var(--admin-ink-muted); }
+.lines { font-size: 13px; color: var(--admin-ink); }
+.copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  padding: 4px 8px;
+  min-height: 28px;
+  border: 1px solid var(--admin-line);
+  border-radius: 3px;
+  background: var(--admin-surface);
+  color: var(--admin-ink);
+  font-weight: 500;
+  line-height: 1.2;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.copy:hover { border-color: var(--admin-ink-muted); }
+.copy:focus-visible, .manual textarea:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.manual {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  font-size: 12px;
+  color: var(--admin-ink-muted);
+}
+.manual textarea {
+  width: 100%;
+  padding: 6px;
+  background: var(--admin-surface);
+  color: var(--admin-ink);
+  border: 1px solid var(--admin-line);
+  resize: vertical;
+  font: inherit;
+}
+@media (max-width: 768px) {
+  .copy { min-height: 34px; }
+}

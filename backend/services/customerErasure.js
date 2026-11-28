@@ -2,6 +2,7 @@
 const mongoose = require('mongoose');
 const Customer = require('../models/Customer');
 const Order = require('../models/Order');
+const EmailActivity = require('../models/EmailActivity');
 const { ordersForCustomer, erasedEmailHash } = require('../utils/customerIdentity');
 async function eraseCustomer(customerId) {
   let result;
@@ -27,6 +28,14 @@ async function eraseCustomer(customerId) {
     const subs = await require('../models/Newsletter').deleteMany({ email }, { session });
     const waitlist = await require('../models/StockNotification').deleteMany({ email }, { session });
     const wishlistInterests = await require('../models/WishlistInterest').deleteMany({ customerId: customer._id }, { session });
+    if (email) {
+      const recipient = email.trim().toLowerCase();
+      await EmailActivity.updateMany({ recipient, status: 'scheduled' }, {
+        $set: { status: 'cancelled', occurredAt: new Date() },
+        $unset: { recipient: 1, body: 1, sender: 1, leaseUntil: 1 },
+      }, { session });
+      await EmailActivity.updateMany({ recipient }, { $unset: { recipient: 1 } }, { session });
+    }
     result = { success: true, anonEmail, purged: { carts: carts.modifiedCount, newsletter: subs.deletedCount,
       stockWaitlist: waitlist.deletedCount, wishlistInterests: wishlistInterests.deletedCount,
       ordersRetained: 'financial records retained; excluded from profile reconstruction' } };

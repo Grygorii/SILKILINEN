@@ -168,16 +168,21 @@ async function sendFailureAlert(err) {
     return;
   }
   try {
-    const { Resend } = require('resend');
-    const resend = new Resend(process.env.RESEND_API_KEY);
-    const from = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-    await resend.emails.send({
-      from,
-      to,
-      subject: '[SILKILINEN] Nightly backup FAILED',
-      text: `The nightly Mongo backup failed at ${new Date().toISOString()}\n\nError: ${err.message}\n\nStack:\n${err.stack || '(none)'}`,
-    });
-    console.log(`Alert sent to ${to}`);
+    const mongoose = require('mongoose');
+    const { sendBackupFailure } = require('../services/email');
+    try {
+      if (process.env.MONGODB_URI) {
+        await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 2000 });
+      }
+    } catch {
+      console.error('Email controls unavailable; sending the emergency backup alert.');
+    }
+    try {
+      if (await sendBackupFailure(err, to)) console.log('Backup alert sent.');
+      else console.log('Backup alert is paused.');
+    } finally {
+      await mongoose.disconnect();
+    }
   } catch (mailErr) {
     console.error('Alert email failed too:', mailErr.message);
   }

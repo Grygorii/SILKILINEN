@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
+import { orderDeliveryAddress, orderReference, type ShippingAddress } from '@/lib/orderDelivery';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
@@ -9,10 +10,7 @@ type Order = {
   _id: string;
   orderNumber?: string;
   customerName: string | null;
-  shippingAddress: {
-    line1?: string; line2?: string; city?: string;
-    state?: string; postalCode?: string; country?: string;
-  } | null;
+  shippingAddress: ShippingAddress | null;
   items: Item[];
   customerNote?: string;
   createdAt: string;
@@ -53,8 +51,8 @@ export default function PackingSlip({ params }: { params: Promise<{ id: string }
   if (error) return <div style={{ padding: 40, fontFamily: 'system-ui' }}>{error}</div>;
   if (!order) return <div style={{ padding: 40, fontFamily: 'system-ui' }}>Loading…</div>;
 
-  const addr = order.shippingAddress;
-  const ref = order.orderNumber || order._id.slice(-8).toUpperCase();
+  const delivery = orderDeliveryAddress(order.shippingAddress, order.customerName);
+  const ref = orderReference(order);
   const date = new Date(order.createdAt).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' });
 
   return (
@@ -86,11 +84,8 @@ export default function PackingSlip({ params }: { params: Promise<{ id: string }
       <div className="meta">
         <div>
           <h3>Ship to</h3>
-          {order.customerName && <div>{order.customerName}</div>}
-          {addr?.line1 && <div>{addr.line1}</div>}
-          {addr?.line2 && <div>{addr.line2}</div>}
-          <div>{[addr?.city, addr?.state, addr?.postalCode].filter(Boolean).join(', ')}</div>
-          {addr?.country && <div>{addr.country}</div>}
+          {delivery.recipient && <div>{delivery.recipient}</div>}
+          {delivery.lines.map((line, index) => <div key={index}>{line}</div>)}
         </div>
         <div style={{ textAlign: 'right' }}>
           <h3>Order</h3>

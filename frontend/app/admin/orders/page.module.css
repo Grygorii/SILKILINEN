@@ -179,7 +179,7 @@
 
 .table th {
   text-align: left;
-  padding: 14px 20px;
+  padding: 12px 14px;
   font-size: 11px;
   letter-spacing: 1.5px;
   text-transform: uppercase;
@@ -191,7 +191,7 @@
 }
 
 .table td {
-  padding: 14px 20px;
+  padding: 12px 14px;
   font-size: 13px;
   border-bottom: 1px solid var(--admin-line);
   color: var(--admin-ink);
@@ -211,9 +211,10 @@
 }
 
 .dateCell {
-  font-size: 12px;
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
   color: var(--admin-ink-muted);
-  white-space: nowrap;
 }
 
 .customerName {
@@ -227,6 +228,7 @@
   font-size: 11px;
   color: var(--admin-ink-muted);
   margin-top: 2px;
+  overflow-wrap: anywhere;
 }
 
 /* ── Status badges ───────────────────────────────── */
@@ -252,18 +254,7 @@
 
 .chevronCell {
   text-align: right;
-  padding-right: 16px;
-}
-
-.chevron {
-  color: var(--admin-ink-muted);
-  transition: transform 0.2s ease;
-  display: block;
-  margin-left: auto;
-}
-
-.chevronOpen {
-  transform: rotate(180deg);
+  padding-inline: 4px;
 }
 
 /* ── Expanded detail row ─────────────────────────── */
@@ -300,13 +291,14 @@
   font-size: 13px;
   color: var(--admin-ink);
   line-height: 1.7;
+  overflow-wrap: anywhere;
 }
 
 .sessionId {
   font-size: 10px;
   color: var(--admin-ink-muted);
-  margin-top: 4px;
-  word-break: break-all;
+  margin-right: auto;
+  overflow-wrap: anywhere;
 }
 
 /* ── Items sub-table ─────────────────────────────── */
@@ -343,8 +335,11 @@
 /* ── Detail footer ───────────────────────────────── */
 
 .detailFooter {
-  margin-top: 16px;
-  text-align: right;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 14px;
 }
 
 .viewLink {
@@ -395,7 +390,7 @@
   color: var(--admin-ink-muted);
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1050px) {
   .filterInput,
   .searchBtn,
   .clearBtn { height: 44px; }
@@ -421,16 +416,11 @@
   .cardDate { font-size: 12px; color: var(--admin-ink-muted); }
   .cardTotalChevron { display: flex; align-items: center; gap: 6px; }
   .cardTotal { font-size: 15px; font-weight: 600; color: var(--admin-ink); white-space: nowrap; }
-  .cardChevron { color: var(--admin-ink-muted); transition: transform 0.2s; flex-shrink: 0; }
-  .cardChevronOpen { transform: rotate(180deg); }
-  .cardName { font-size: 14px; color: var(--admin-ink); }
-  .cardEmail { font-size: 11px; color: var(--admin-ink-muted); margin-top: 2px; }
-  .cardMeta { font-size: 12px; color: var(--admin-ink-muted); margin-top: 4px; }
   .cardDetailInner { border-top: 1px solid var(--admin-line); margin-top: 12px; padding-top: 16px; }
 }
 
 /* Desktop: hide card list */
-@media (min-width: 769px) {
+@media (min-width: 1051px) {
   .cardList { display: none; }
 }
 
@@ -441,4 +431,42 @@
 
 @media (max-width: 500px) {
   .detailMeta { grid-template-columns: 1fr; }
+}
+
+.orderCol { width: 16%; }
+.deliveryCol { width: 24%; }
+.quantityCol { width: 8%; }
+.totalCol { width: 12%; }
+.statusCol { width: 14%; }
+.previewCol { width: 44px; }
+.orderRef {
+  display: block;
+  width: fit-content;
+  font-weight: 600;
+  color: var(--admin-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+.previewToggle {
+  display: inline-grid;
+  place-items: center;
+  height: 32px;
+  width: 32px;
+  padding: 0;
+  border: 1px solid var(--admin-line);
+  border-radius: 3px;
+  background: var(--admin-surface);
+  color: var(--admin-ink);
+  cursor: pointer;
+}
+.previewToggle:hover { border-color: var(--admin-ink-muted); }
+.previewToggle[aria-expanded=true] svg { transform: rotate(180deg); }
+.itemsScroll { overflow-x: auto; }
+.itemsScroll .itemsTable { min-width: 440px; }
+.cardDelivery { margin-top: 12px; }
+@media (max-width: 650px) {
+  .detailMeta { grid-template-columns: 1fr; gap: 14px; }
+  .cardBadgeDate { flex-wrap: wrap; }
+  .detailFooter { flex-wrap: wrap; }
 }

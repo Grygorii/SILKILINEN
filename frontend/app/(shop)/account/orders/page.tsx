@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { orderMoney } from '@/lib/orderMoney';
+import { orderTotalMoney } from '@/lib/orderMoney';
 import styles from '../account.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -10,6 +10,9 @@ type Order = {
   _id: string;
   total: number;
   shippingCost: number;
+  chargedTotal?: number;
+  subtotal?: number;
+  discountAmount?: number;
   status: string;
   createdAt: string;
   items: { name: string }[];
@@ -79,7 +82,7 @@ export default function OrdersPage() {
                 {new Date(o.createdAt).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })}
                 {o.items?.[0] && ` · ${o.items[0].name}${o.items.length > 1 ? ` +${o.items.length - 1} more` : ''}`}
               </span>
-              <span className={styles.orderTotal}>{orderMoney(o, (o.total ?? 0) + (o.shippingCost ?? 0))}</span>
+              <span className={styles.orderTotal}>{orderTotalMoney(o)}</span>
               <span className={`${styles.orderStatus} ${STATUS_CLASS[o.status] || styles.statusDefault}`}>
                 {o.status}
               </span>

@@ -9,6 +9,7 @@ const { PURCHASE_STATUSES } = require('../utils/customerOrderStats');
 const { ordersForCustomer, escapeRegex } = require('../utils/customerIdentity');
 const { getSiteSettings } = require('./siteSettings');
 const { sendWishlistReminder } = require('./email');
+const { isEmailPaused } = require('./emailDelivery');
 
 const DAY = 24 * 60 * 60 * 1000;
 const REMINDER_DELAY_DAYS = 7;
@@ -233,6 +234,7 @@ async function claimCustomerReminderCooldown(customerId, productId, now) {
 
 async function processWishlistReminders({ now = new Date(), limit = MAX_REMINDERS_PER_RUN } = {}) {
   if (!process.env.RESEND_API_KEY) return { sent: 0, eligible: 0, reason: 'Email not configured' };
+  if (await isEmailPaused('wishlist-reminder')) return { sent: 0, eligible: 0, reason: 'Wishlist reminder is paused' };
   const offer = await getActiveWishlistOffer(now);
   if (!offer) return { sent: 0, eligible: 0, reason: 'Configured wishlist offer is not an active unlimited percentage offer' };
 
@@ -276,13 +278,20 @@ async function processWishlistReminders({ now = new Date(), limit = MAX_REMINDER
         continue;
       }
       if (!(await WishlistInterest.exists(claimedInterestFilter(claimed)))) continue;
-      await sendWishlistReminder({
+      const sentEmail = await sendWishlistReminder({
         email: current.customer.email,
         firstName: current.customer.firstName,
         customerId: current.customer._id,
         product: current.product,
         offer: currentOffer,
       });
+      if (!sentEmail) {
+        await Promise.all([
+          WishlistInterest.updateOne(claimedInterestFilter(claimed), { $set: { reminderAttemptedAt: null } }, { timestamps: false }),
+          Customer.updateOne({ _id: current.customer._id, lastWishlistReminderAttemptedAt: now }, { $set: { lastWishlistReminderAttemptedAt: null } }, { timestamps: false }),
+        ]);
+        continue;
+      }
       await Promise.all([
         WishlistInterest.updateOne(claimedInterestFilter(claimed), { $set: { reminderSentAt: now } }, { timestamps: false }),
         Customer.updateOne({ _id: candidate.customer._id }, {

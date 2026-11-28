@@ -415,3 +415,22 @@
   font-size: 12px;
   color: var(--color-danger);
 }
+
+.deliveryOverview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 22px;
+  margin-bottom: 22px;
+  padding: 18px 24px;
+  border: 1px solid var(--admin-line);
+  border-left: 3px solid var(--admin-warning);
+  background: var(--admin-surface);
+}
+.deliveryOverview .cardTitle { margin-bottom: 8px; }
+.deliveryService { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.deliveryService p { margin: 0 0 4px; }
+.deliveryService a { display: inline-block; margin-top: 4px; font-size: 12px; text-underline-offset: 3px; }
+.card[id='order-dispatch'] { scroll-margin-top: 70px; }
+@media (max-width: 550px) {
+  .deliveryOverview { grid-template-columns: 1fr; gap: 13px; padding: 15px; }
+}

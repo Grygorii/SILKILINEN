@@ -1,4 +1,4 @@
-const { Resend } = require('resend');
+const { sendTracked } = require('./emailDelivery');
 const { sign: signUnsub } = require('../utils/unsubscribeSign');
 const { getSiteSettings } = require('./siteSettings');
 const { SITE_URL, siteUrl } = require('../config/site');
@@ -23,17 +23,6 @@ const brandLocation = () => getSiteSettings().brandLocation;
 const offerPct = () => getSiteSettings().welcomeOfferPercent;
 const offerCode = () => getSiteSettings().welcomeOfferCode;
 
-// Lazily initialised so the module loads without crashing when RESEND_API_KEY is not yet set.
-let _resend = null;
-function getResend() {
-  if (!_resend) _resend = new Resend(process.env.RESEND_API_KEY);
-  return _resend;
-}
-
-// onboarding@resend.dev works for free-tier test sends (to your own Resend account email only).
-// Set RESEND_FROM_EMAIL to "SILKILINEN <orders@silkilinen.com>" once domain is verified in Resend.
-const FROM = process.env.RESEND_FROM_EMAIL || 'onboarding@resend.dev';
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL;
 // Escape HTML-special characters in user-supplied strings before interpolating into email templates.
 function esc(s) {
   return String(s ?? '')
@@ -153,10 +142,10 @@ function buildHtml({ order, isAdmin }) {
                   <td style="padding:8px 0;font-size:13px;color:#5a5650;">Discount${order.discountCode ? ` (${order.discountCode})` : ''}</td>
                   <td style="padding:8px 0;font-size:13px;color:#2d7d47;text-align:right;">−${m(discountAmount)}</td>
                 </tr>` : ''}
-                ${shippingCost > 0 ? `
+                ${shippingCost > 0 || order.shippingMethod ? `
                 <tr>
-                  <td style="padding:8px 0;font-size:13px;color:#5a5650;">Shipping${order.shippingMethod ? ` (${order.shippingMethod})` : ''}</td>
-                  <td style="padding:8px 0;font-size:13px;color:#1a1916;text-align:right;">${m(shippingCost)}</td>
+                  <td style="padding:8px 0;font-size:13px;color:#5a5650;">Shipping${order.shippingMethod ? ` (${esc(order.shippingMethod)})` : ''}</td>
+                  <td style="padding:8px 0;font-size:13px;color:#1a1916;text-align:right;">${shippingCost === 0 ? 'Free' : m(shippingCost)}</td>
                 </tr>` : ''}
                 <tr>
                   <td style="padding:14px 0 0;font-size:15px;color:#1a1916;border-top:1px solid #eae8e3;"><strong>Total</strong></td>
@@ -186,33 +175,26 @@ function buildHtml({ order, isAdmin }) {
 </html>`;
 }
 
-async function sendOrderConfirmation(order) {
-  if (!process.env.RESEND_API_KEY || !order.customerEmail) return false;
+function buildOrderConfirmation(order) {
   const id = shortId(order._id);
-  await getResend().emails.send({
-    from: FROM,
+  return {
     to: order.customerEmail,
     subject: `Your SILKILINEN order #${id} is confirmed`,
     html: buildHtml({ order, isAdmin: false }),
-  });
-  return true; // actually sent — lets the caller stamp confirmationEmailSentAt
+  };
 }
 
-async function sendAdminOrderNotification(order) {
-  if (!process.env.RESEND_API_KEY || !ADMIN_EMAIL) return;
+function buildAdminOrderNotification(order, recipient = process.env.ADMIN_EMAIL) {
   const id = shortId(order._id);
-  await getResend().emails.send({
-    from: FROM,
-    to: ADMIN_EMAIL,
+  return {
+    to: recipient,
     subject: `New order #${id} — €${(order.total || 0).toFixed(2)}`,
     html: buildHtml({ order, isAdmin: true }),
-  });
+  };
 }
 
-async function sendMagicLink({ email, link }) {
-  if (!process.env.RESEND_API_KEY) return;
-  await getResend().emails.send({
-    from: FROM,
+function buildMagicLink({ email, link }) {
+  return {
     to: email,
     subject: 'Sign in to your SILKILINEN account',
     html: `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -234,16 +216,14 @@ async function sendMagicLink({ email, link }) {
 <p style="margin:0;font-size:11px;color:#aca8a2;">${brandLocation()} &nbsp;·&nbsp; ${supportEmail()}</p>
 </td></tr>
 </table></td></tr></table></body></html>`,
-  });
+  };
 }
 
-async function sendWelcome({ email, firstName }) {
-  if (!process.env.RESEND_API_KEY) return;
+function buildWelcome({ email, firstName }) {
   // HTML-escape like every sibling template — firstName can come straight from a
   // Google OAuth given_name claim, which is attacker-controlled at signup.
   const name = esc(firstName || 'there');
-  await getResend().emails.send({
-    from: FROM,
+  return {
     to: email,
     subject: 'Welcome to SILKILINEN — a gift for you',
     html: `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -265,23 +245,21 @@ async function sendWelcome({ email, firstName }) {
 <p style="margin:0;font-size:11px;color:#aca8a2;">${brandLocation()} &nbsp;·&nbsp; ${supportEmail()}</p>
 </td></tr>
 </table></td></tr></table></body></html>`,
-  });
+  };
 }
 
 // Win-back reminder (#15) — gentle "we miss you" nudge to lapsed customers,
 // reminding them the existing 10% welcome offer is still available. No new
 // code minted (founder choice). Only send to customers who haven't already
 // redeemed SILK10 — the caller filters those out.
-async function sendWinbackReminder({ email, firstName, customerId }) {
-  if (!process.env.RESEND_API_KEY) return;
+function buildWinbackReminder({ email, firstName, customerId }) {
   const name = firstName || 'there';
   // Every marketing message must carry an opt-out — GDPR Art. 21(2) and PECR.
   // The audience was already gated on marketingConsent, but a recipient had no
   // way to withdraw it short of writing to us. Scoped signature so the link
   // cannot be replayed against the cart-recovery unsubscribe.
   const unsubLink = customerUnsubscribeLink(customerId);
-  await getResend().emails.send({
-    from: FROM,
+  return {
     to: email,
     headers: marketingHeaders(unsubLink),
     subject: `We saved your spot — ${offerPct()}% off when you’re ready`,
@@ -305,11 +283,11 @@ async function sendWinbackReminder({ email, firstName, customerId }) {
 ${unsubLink ? `<p style="margin:8px 0 0;font-size:11px;color:#aca8a2;"><a href="${unsubLink}" style="color:#aca8a2;">Unsubscribe from offers</a></p>` : ''}
 </td></tr>
 </table></td></tr></table></body></html>`,
-  });
+  };
 }
 
-async function sendWishlistReminder({ email, firstName, customerId, product, offer }) {
-  if (!process.env.RESEND_API_KEY || !email || !product || !offer) return;
+function buildWishlistReminder({ email, firstName, customerId, product, offer }) {
+  if (!email || !product || !offer) return null;
   const name = esc(firstName || 'there');
   const productName = esc(product.name || 'a piece you saved');
   const code = esc(offer.code);
@@ -322,8 +300,7 @@ async function sendWishlistReminder({ email, firstName, customerId, product, off
   const productPath = product.slug ? `/product/${encodeURIComponent(product.slug)}` : '/wishlist';
   const unsubLink = customerUnsubscribeLink(customerId);
 
-  const result = await getResend().emails.send({
-    from: FROM,
+  return {
     to: email,
     subject: `A piece you saved — ${percent}% off when you’re ready`,
     headers: marketingHeaders(unsubLink),
@@ -335,24 +312,22 @@ async function sendWishlistReminder({ email, firstName, customerId, product, off
 <tr><td style="background:#faf8f4;padding:48px 40px;"><p style="margin:0 0 16px;font-family:Georgia,serif;font-size:26px;font-weight:400;color:#1a1916;">Still thinking of this piece?</p><p style="margin:0 0 24px;font-size:13px;color:#5a5650;line-height:1.8;">Hi ${name}, you saved <strong style="color:#1a1916;">${productName}</strong> a little while ago. If it still feels right, use <strong style="color:#1a1916;letter-spacing:1px;">${code}</strong> for ${percent}% off${minimumOrderNote}.</p><a href="${siteUrl(productPath)}" style="display:inline-block;background:#1a1916;color:#faf8f4;text-decoration:none;padding:14px 36px;font-size:12px;letter-spacing:2px;text-transform:uppercase;">View the piece</a><p style="margin:32px 0 0;font-size:12px;color:#8a8680;line-height:1.7;">This is a one-time reminder about an item you saved. No pressure — we will not send another reminder for it.</p></td></tr>
 <tr><td style="background:#f0ede8;padding:24px 40px;text-align:center;"><p style="margin:0;font-size:11px;color:#aca8a2;">${brandLocation()} &nbsp;·&nbsp; ${supportEmail()}</p>${unsubLink ? `<p style="margin:8px 0 0;font-size:11px;color:#aca8a2;"><a href="${unsubLink}" style="color:#aca8a2;">Unsubscribe from offers</a></p>` : ''}</td></tr>
 </table></td></tr></table></body></html>`,
-  });
-  if (result?.error) throw new Error(result.error.message || 'Email provider rejected wishlist reminder');
-  return result;
+  };
 }
 
 // The contact form is transactional correspondence, not a marketing capture:
 // it goes only to the studio inbox and uses the visitor's validated address as
 // Reply-To. No customer or newsletter record is created anywhere on this path.
-async function sendContactMessage({ name, email, message }) {
+function buildContactMessage({ name, email, message }, to = process.env.ADMIN_EMAIL || supportEmail()) {
   const replyTo = String(email || '').trim().toLowerCase();
-  const recipient = String(process.env.ADMIN_EMAIL || supportEmail() || '').trim();
-  if (!process.env.RESEND_API_KEY || !recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo)) return false;
+  const recipient = String(to || '').trim();
+
+  if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo)) return null;
 
   const safeName = esc(name || 'Website visitor');
   const safeEmail = esc(replyTo);
   const safeMessage = esc(message || '').replace(/\r?\n/g, '<br>');
-  const result = await getResend().emails.send({
-    from: FROM,
+  return {
     to: recipient,
     replyTo,
     subject: 'New message from the SILKILINEN contact page',
@@ -363,9 +338,7 @@ async function sendContactMessage({ name, email, message }) {
 <tr><td style="background:#1a1916;padding:28px 36px;text-align:center;"><p style="margin:0;font-family:Georgia,serif;font-size:20px;letter-spacing:5px;color:#faf8f4;">SILKILINEN</p></td></tr>
 <tr><td style="background:#faf8f4;padding:36px;"><p style="margin:0 0 22px;font-family:Georgia,serif;font-size:24px;color:#1a1916;">A new website message</p><p style="margin:0 0 8px;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#8a8680;">From</p><p style="margin:0 0 24px;font-size:14px;line-height:1.7;color:#1a1916;"><strong>${safeName}</strong><br><a href="mailto:${safeEmail}" style="color:#1a1916;">${safeEmail}</a></p><p style="margin:0 0 8px;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#8a8680;">Message</p><p style="margin:0;font-size:14px;line-height:1.75;color:#1a1916;">${safeMessage}</p></td></tr>
 </table></td></tr></table></body></html>`,
-  });
-  if (result?.error) throw new Error(result.error.message || 'Email provider rejected contact message');
-  return true;
+  };
 }
 
 function buildStatusHtml({ order, heading, body, trackingBlock }) {
@@ -400,11 +373,9 @@ ${trackingBlock || ''}
 </table></td></tr></table></body></html>`;
 }
 
-async function sendProcessingEmail(order) {
-  if (!process.env.RESEND_API_KEY || !order.customerEmail) return;
+function buildProcessingEmail(order) {
   const id = shortId(order._id);
-  await getResend().emails.send({
-    from: FROM,
+  return {
     to: order.customerEmail,
     subject: `Your SILKILINEN order #${id} is being prepared`,
     html: buildStatusHtml({
@@ -412,11 +383,10 @@ async function sendProcessingEmail(order) {
       heading: "We're preparing your order",
       body: "your order is now being carefully prepared and packed. We'll email you again once it's on its way.",
     }),
-  });
+  };
 }
 
-async function sendShippedEmail(order) {
-  if (!process.env.RESEND_API_KEY || !order.customerEmail) return;
+function buildShippedEmail(order) {
   const id = shortId(order._id);
   const trackingBlock = (order.trackingNumber || order.trackingUrl) ? `
 <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;border:1px solid #eae8e3;border-radius:2px;">
@@ -429,8 +399,7 @@ ${order.trackingUrl
 ${order.estimatedDelivery ? `<p style="margin:8px 0 0;font-size:12px;color:#8a8680;">Est. delivery: ${new Date(order.estimatedDelivery).toDateString()}</p>` : ''}
 </td></tr>
 </table>` : '';
-  await getResend().emails.send({
-    from: FROM,
+  return {
     to: order.customerEmail,
     subject: `Your SILKILINEN order #${id} is on its way`,
     html: buildStatusHtml({
@@ -439,15 +408,13 @@ ${order.estimatedDelivery ? `<p style="margin:8px 0 0;font-size:12px;color:#8a86
       body: 'your order has been dispatched and is heading your way.',
       trackingBlock,
     }),
-  });
+  };
 }
 
 
-async function sendCancelledEmail(order) {
-  if (!process.env.RESEND_API_KEY || !order.customerEmail) return;
+function buildCancelledEmail(order) {
   const id = shortId(order._id);
-  await getResend().emails.send({
-    from: FROM,
+  return {
     to: order.customerEmail,
     subject: `Your SILKILINEN order #${id} has been cancelled`,
     html: buildStatusHtml({
@@ -455,11 +422,10 @@ async function sendCancelledEmail(order) {
       heading: 'Your order has been cancelled',
       body: 'your order has been cancelled. If a refund is due, it will appear in your account within 5–10 business days. Please contact us if you have any questions.',
     }),
-  });
+  };
 }
 
-async function sendNewsletterWelcome({ email, code, validUntil, unsubscribeToken }) {
-  if (!process.env.RESEND_API_KEY) return;
+function buildNewsletterWelcome({ email, code, validUntil, unsubscribeToken }) {
   const FRONTEND = SITE_URL;
   const expires = validUntil
     ? new Date(validUntil).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -468,8 +434,7 @@ async function sendNewsletterWelcome({ email, code, validUntil, unsubscribeToken
     ? `${process.env.BACKEND_URL || 'https://silkilinen-production.up.railway.app'}/api/newsletter/unsubscribe/${unsubscribeToken}`
     : `${FRONTEND}/unsubscribe`;
 
-  await getResend().emails.send({
-    from: FROM,
+  return {
     to: email,
     subject: `Welcome to SILKILINEN — your ${offerPct()}% off is inside`,
     html: `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -498,11 +463,10 @@ async function sendNewsletterWelcome({ email, code, validUntil, unsubscribeToken
 <p style="margin:0;font-size:11px;color:#aca8a2;">${brandLocation()} &nbsp;·&nbsp; Worldwide shipping &nbsp;·&nbsp; <a href="${unsubLink}" style="color:#aca8a2;">Unsubscribe</a></p>
 </td></tr>
 </table></td></tr></table></body></html>`,
-  });
+  };
 }
 
-async function sendDropAHint({ recipientName, recipientEmail, senderName, message, productName, productUrl, productImage, price }) {
-  if (!process.env.RESEND_API_KEY) return;
+function buildDropAHint({ recipientName, recipientEmail, senderName, message, productName, productUrl, productImage, price }) {
 
   // Escape all user-supplied strings before HTML interpolation.
   const safeRecipientName = esc(recipientName);
@@ -521,8 +485,7 @@ async function sendDropAHint({ recipientName, recipientEmail, senderName, messag
     ? `<tr><td style="padding:0 0 28px;"><p style="font-size:14px;color:#5a5650;line-height:1.8;font-style:italic;border-left:3px solid #e0ddd7;padding-left:16px;margin:0;">"${safeMessage}"</p></td></tr>`
     : '';
 
-  await getResend().emails.send({
-    from: FROM,
+  return {
     to: recipientEmail,
     subject: `${safeSenderName} thinks you'd love this`,
     html: `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -561,7 +524,7 @@ ${messageBlock}
 </table>
 </td></tr></table>
 </body></html>`,
-  });
+  };
 }
 
 const SUBJECTS = {
@@ -584,9 +547,8 @@ const INTROS = {
 
 // Accepts a Cart (abandoned-cart recovery) or any object with { _id, email,
 // items }. `customerName` is optional — carts don't carry one.
-async function sendCartRecoveryEmail(cart, seq) {
+function buildCartRecoveryEmail(cart, seq) {
   const email = cart.email || cart.customerEmail;
-  if (!process.env.RESEND_API_KEY || !email) return;
 
   const FRONTEND = SITE_URL;
   const BACKEND  = process.env.BACKEND_URL  || 'https://silkilinen-production.up.railway.app';
@@ -622,8 +584,7 @@ async function sendCartRecoveryEmail(cart, seq) {
 
   const subtotal = (cart.items || []).reduce((s, i) => s + i.price * (i.quantity || 1), 0);
 
-  await getResend().emails.send({
-    from: FROM,
+  return {
     to: email,
     subject,
     headers: { 'List-Unsubscribe': `<${unsubLink}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
@@ -657,16 +618,15 @@ ${itemRows}
 </table>
 </td></tr></table>
 </body></html>`,
-  });
+  };
 }
 
 // The buyer chooses whether to confirm receipt, leave a review or ask for help.
-async function sendReviewRequest({ order, confirmUrl, reviewUrl }) {
+function buildReviewRequest({ order, confirmUrl, reviewUrl }) {
   const id = shortId(order._id);
   const help = supportEmail();
   const subject = `Has your SILKILINEN order #${id} arrived?`;
-  const { data, error } = await getResend().emails.send({
-    from: FROM,
+  return {
     to: order.customerEmail.trim(),
     replyTo: help,
     subject,
@@ -688,12 +648,7 @@ async function sendReviewRequest({ order, confirmUrl, reviewUrl }) {
     <p style="font-size:14px;line-height:1.65;margin:0;">Still waiting or need help? Reply to this email or contact <a href="mailto:${esc(help)}" style="color:inherit;">${esc(help)}</a>.</p>
   </td></tr></table>
 </td></tr></table></body></html>`,
-  }, { idempotencyKey: `order-receipt/${order._id}` });
-  if (error || !data?.id) {
-    const failure = new Error('Delivery check-in was not accepted');
-    failure.code = error?.name;
-    throw failure;
-  }
+  };
 }
 
 // Weekly "state of the store" digest to the founder — the top priorities from
@@ -705,8 +660,7 @@ const DIGEST_PRIORITY = {
   opportunity: { bg: '#d4edda', color: '#155724', label: 'OPPORTUNITY' },
 };
 
-async function sendAdvisorDigest({ recommendations = [], generatedAt } = {}) {
-  if (!process.env.RESEND_API_KEY || !ADMIN_EMAIL) return;
+function buildAdvisorDigest({ recommendations = [], generatedAt } = {}, recipient = process.env.ADMIN_EMAIL) {
 
   const dateStr = new Date(generatedAt || Date.now()).toLocaleDateString('en-IE', { day: 'numeric', month: 'long', year: 'numeric' });
   // Three, not eight. The digest's job is to be acted on once a week, and a
@@ -738,9 +692,8 @@ async function sendAdvisorDigest({ recommendations = [], generatedAt } = {}) {
        </td></tr>`
     : '';
 
-  await getResend().emails.send({
-    from: FROM,
-    to: ADMIN_EMAIL,
+  return {
+    to: recipient,
     subject: `SILKILINEN — your weekly priorities (${dateStr})`,
     html: `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#f0ede8;font-family:Helvetica,Arial,sans-serif;">
@@ -760,23 +713,21 @@ async function sendAdvisorDigest({ recommendations = [], generatedAt } = {}) {
 <p style="margin:0;font-size:11px;color:#aca8a2;">Generated from your live store data · silkilinen.com/admin</p>
 </td></tr>
 </table></td></tr></table></body></html>`,
-  });
+  };
 }
 
 // Back in stock. Deliberately plain and short: the customer asked for exactly
 // this one thing, so the email's whole job is to say the piece is available and
 // get out of the way. No cross-sell — that would read as a newsletter and blunt
 // the one message they opted in for.
-async function sendBackInStock({ email, product, size, colour }) {
-  if (!process.env.RESEND_API_KEY || !email || !product) return false;
+function buildBackInStock({ email, product, size, colour }) {
 
+  if (!email || !product) return null;
   const variant = [colour, size].filter(Boolean).join(' / ');
   const url = `${SITE_URL}/product/${product.slug || product._id}`;
   const img = product.images?.[0]?.url || product.image || '';
 
-  try {
-    await getResend().emails.send({
-      from: FROM,
+  return {
       to: email,
       subject: `Back in stock: ${product.name}`,
       html: `
@@ -795,12 +746,110 @@ async function sendBackInStock({ email, product, size, colour }) {
             You asked to be told when this returned. This is the only email you&rsquo;ll get about it.
           </p>
         </div>`,
-    });
-    return true;
-  } catch (err) {
-    console.error('[email] back-in-stock failed:', err.message);
-    return false;
-  }
+  };
 }
 
-module.exports = { sendBackInStock, sendOrderConfirmation, sendAdminOrderNotification, sendMagicLink, sendWelcome, sendNewsletterWelcome, sendProcessingEmail, sendShippedEmail, sendCancelledEmail, sendDropAHint, sendCartRecoveryEmail, sendWinbackReminder, sendWishlistReminder, sendContactMessage, sendReviewRequest, sendAdvisorDigest };
+function buildBackupAlert(err, to, occurredAt = new Date()) {
+  return {
+    to,
+    subject: '[SILKILINEN] Nightly backup FAILED',
+    text: 'The nightly Mongo backup failed at ' + occurredAt.toISOString() + '\n\nError: ' + err.message + '\n\nStack:\n' + (err.stack || '(none)'),
+  };
+}
+
+function buildCustomEmail({ subject, body }, to) {
+  const paragraphs = body.split(/\r?\n\s*\r?\n/).map(paragraph =>
+    '<p style="margin:0 0 18px">' + esc(paragraph).replace(/\r?\n/g, '<br>') + '</p>'
+  ).join('');
+  return {
+    to,
+    subject,
+    text: body,
+    html: '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>' +
+      '<body style="margin:0;padding:28px 16px;background:#f0ede8"><table role="presentation" width="100%"><tr><td align="center">' +
+      '<table role="presentation" width="100%" style="max-width:560px;border-collapse:collapse"><tr><td style="padding:28px;background:#1a1916;color:#faf8f4;text-align:center;font:22px Georgia,serif;letter-spacing:5px">SILKILINEN</td></tr>' +
+      '<tr><td style="padding:36px;background:#faf8f4;color:#2a2218;font:15px/1.7 Arial,sans-serif">' + paragraphs +
+      '<p style="margin:28px 0 0;font-size:12px">SILKILINEN</p>' +
+      '</td></tr></table></td></tr></table></body></html>',
+  };
+}
+
+// Keep the original template builders independent from the transport. Previews
+// render those same builders with sample data and never reach the provider.
+function getBuiltInPreview(key) {
+  const email = 'customer@example.com';
+  const studio = 'studio@example.com';
+  const product = { name: 'Silk Brief', slug: 'silk-brief' };
+  const customerId = '0123456789abcdef01234567';
+  const order = {
+    _id: '0123456789abcdef00a1b2c3', customerName: 'Aoife Murphy', customerEmail: email,
+    shippingAddress: { line1: '12 Sample Lane', city: 'Letterkenny', country: 'Ireland' },
+    items: [{ name: product.name, colour: 'Ivory', size: 'M', quantity: 1, price: 48 }],
+    total: 53, shippingCost: 5, carrier: 'An Post', trackingNumber: 'SAMPLE123IE', trackingUrl: 'https://example.com/track',
+  };
+  const person = { email, firstName: 'Aoife', customerId };
+  const previews = {
+    'order-confirmation': () => buildOrderConfirmation(order),
+    'admin-order': () => buildAdminOrderNotification(order, studio),
+    'magic-link': () => buildMagicLink({ email, link: 'https://example.com/sign-in' }),
+    'account-welcome': () => buildWelcome(person),
+    'winback': () => buildWinbackReminder(person),
+    'wishlist-reminder': () => buildWishlistReminder({ ...person, product, offer: { code: offerCode(), percent: offerPct() } }),
+    'contact-message': () => buildContactMessage({ email, name: 'Aoife Murphy', message: 'Could you help me choose the right size?' }, studio),
+    'order-processing': () => buildProcessingEmail(order),
+    'order-shipped': () => buildShippedEmail(order),
+    'order-cancelled': () => buildCancelledEmail(order),
+    'newsletter-welcome': () => buildNewsletterWelcome({ email, code: 'SILK-EXAMPLE' }),
+    'drop-a-hint': () => buildDropAHint({ recipientName: 'Aoife', recipientEmail: email, senderName: 'Maeve', message: 'I thought of you when I saw this.', productName: product.name, productUrl: 'https://example.com/product', price: 48 }),
+    'cart-recovery-1': () => buildCartRecoveryEmail(order, 1),
+    'cart-recovery-2': () => buildCartRecoveryEmail(order, 2),
+    'cart-recovery-3': () => buildCartRecoveryEmail(order, 3),
+    'review-request': () => buildReviewRequest({ order, confirmUrl: 'https://example.com/receipt', reviewUrl: 'https://example.com/review' }),
+    'advisor-digest': () => buildAdvisorDigest({ recommendations: [{ priority: 'medium', category: 'Catalogue', title: 'Check new product listings', why: 'Make sure the latest pieces are easy to discover.', action: 'Review the catalogue in the admin.' }] }, studio),
+    'back-in-stock': () => buildBackInStock({ email, product, size: 'M', colour: 'Ivory' }),
+    'backup-failed': () => buildBackupAlert({ message: 'Example backup error', stack: 'Example stack trace' }, studio),
+  };
+  return previews[key]();
+}
+
+async function submitBuiltIn(key, message, options) {
+  if (!message) return null;
+  return sendTracked(key, message, options);
+}
+
+function orderSender(key, build) {
+  return async order => Boolean(await submitBuiltIn(key, build(order), { orderId: order._id }));
+}
+
+const sendOrderConfirmation = orderSender('order-confirmation', buildOrderConfirmation);
+const sendProcessingEmail = orderSender('order-processing', buildProcessingEmail);
+const sendShippedEmail = orderSender('order-shipped', buildShippedEmail);
+const sendCancelledEmail = orderSender('order-cancelled', buildCancelledEmail);
+
+async function sendAdminOrderNotification(order) { await submitBuiltIn('admin-order', buildAdminOrderNotification(order)); }
+async function sendMagicLink(input) { await submitBuiltIn('magic-link', buildMagicLink(input)); }
+async function sendWelcome(input) { await submitBuiltIn('account-welcome', buildWelcome(input)); }
+async function sendNewsletterWelcome(input) { await submitBuiltIn('newsletter-welcome', buildNewsletterWelcome(input)); }
+async function sendWinbackReminder(input) { return Boolean(await submitBuiltIn('winback', buildWinbackReminder(input))); }
+async function sendWishlistReminder(input) { return submitBuiltIn('wishlist-reminder', buildWishlistReminder(input)); }
+async function sendContactMessage(input) { return Boolean(await submitBuiltIn('contact-message', buildContactMessage(input))); }
+async function sendDropAHint(input) { return Boolean(await submitBuiltIn('drop-a-hint', buildDropAHint(input))); }
+async function sendAdvisorDigest(input) { return Boolean(await submitBuiltIn('advisor-digest', buildAdvisorDigest(input))); }
+async function sendBackInStock(input) { return Boolean(await submitBuiltIn('back-in-stock', buildBackInStock(input))); }
+async function sendCartRecoveryEmail(cart, seq) {
+  const step = [1, 2, 3].includes(seq) ? seq : 1;
+  return Boolean(await submitBuiltIn('cart-recovery-' + step, buildCartRecoveryEmail(cart, step)));
+}
+async function sendReviewRequest(input) {
+  return Boolean(await submitBuiltIn('review-request', buildReviewRequest(input), { idempotencyKey: 'order-receipt/' + input.order._id }));
+}
+async function sendBackupFailure(err, recipient) {
+  return Boolean(await submitBuiltIn('backup-failed', buildBackupAlert(err, recipient), { emergency: true }));
+}
+
+module.exports = {
+  buildCustomEmail, getBuiltInPreview, sendBackupFailure, sendBackInStock, sendOrderConfirmation,
+  sendAdminOrderNotification, sendMagicLink, sendWelcome, sendNewsletterWelcome, sendProcessingEmail,
+  sendShippedEmail, sendCancelledEmail, sendDropAHint, sendCartRecoveryEmail, sendWinbackReminder,
+  sendWishlistReminder, sendContactMessage, sendReviewRequest, sendAdvisorDigest,
+};

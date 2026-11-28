@@ -331,7 +331,7 @@ export default function ProductOptions({ colours, colourHexMap, colorName, color
         className={styles.reassurance}
         aria-label={copy.secureCheckout}
       >
-        <li>{copy.freeShippingOver} {format(freeShippingThreshold)}</li>
+        {freeShippingThreshold !== null && <li>{freeShippingThreshold === 0 ? getDictionary(locale).cart.freeShippingUnlocked : <>{copy.freeShippingOver} {format(freeShippingThreshold)}</>}</li>}
         <li>{copy.returns}</li>
         <li>{copy.secureCheckout}</li>
         {/* §29's fourth line. It read "From Donegal with love" — the only item

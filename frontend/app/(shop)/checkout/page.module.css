@@ -287,3 +287,31 @@
   color: var(--color-ink-muted);
   margin: 0;
 }
+
+.deliveryChoices {
+  border: 0;
+  padding: 0;
+  margin: 16px 0;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.deliveryChoices legend {
+  margin-bottom: 7px;
+  font-size: 12px;
+  color: var(--dark);
+}
+.deliveryChoice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--color-line-control);
+  font-size: 13px;
+  cursor: pointer;
+}
+.deliveryChoice:has(input:checked) { background: var(--color-surface-warm, #f7f2e9); }
+.deliveryChoice small { display: block; margin-top: 3px; color: var(--muted); }
+.payGate > button { margin-top: 12px; }
+.retryQuote { display: block; margin-top: 8px; color: inherit; background: none; border: 0; padding: 2px 0; text-decoration: underline; cursor: pointer; }

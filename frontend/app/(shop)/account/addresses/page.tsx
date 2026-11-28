@@ -1,41 +1,39 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useCustomer } from '@/context/CustomerContext';
+import { api } from '@/lib/api';
+import { useDeliveryCountries } from '@/lib/useFreeShipping';
+import { byDeliveryCountryName, deliveryCountryName } from '@/lib/deliveryCountries';
 import styles from '../account.module.css';
-
-const API = process.env.NEXT_PUBLIC_API_URL;
 
 const EMPTY = { line1: '', line2: '', city: '', county: '', postcode: '', country: 'IE' };
 
 export default function AddressesPage() {
   const { customer, refresh } = useCustomer();
-  const [form, setForm] = useState(EMPTY);
+  const { countries, ready } = useDeliveryCountries();
+  const allowed = [...countries].sort(byDeliveryCountryName);
+  const [edited, setEdited] = useState<typeof EMPTY | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (customer?.defaultShippingAddress) {
-      setForm({ ...EMPTY, ...customer.defaultShippingAddress });
-    }
-  }, [customer]);
+  const address = customer?.defaultShippingAddress;
+  const form = edited || { ...EMPTY, ...address, country: address?.country?.trim().toUpperCase() || 'IE' };
 
-  function set(field: string, value: string) {
-    setForm(f => ({ ...f, [field]: value }));
+  function set(field: keyof typeof EMPTY, value: string) {
+    setEdited(current => ({ ...(current || form), [field]: value }));
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!allowed.includes(form.country)) {
+      setError('Choose a country currently available for delivery.');
+      return;
+    }
     setSaving(true); setError(''); setSaved(false);
     try {
-      const res = await fetch(`${API}/api/customers/me`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ defaultShippingAddress: form }),
-      });
-      if (!res.ok) throw new Error((await res.json()).error);
+      await api.put('/api/customers/me', { defaultShippingAddress: form });
       await refresh();
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
@@ -80,16 +78,9 @@ export default function AddressesPage() {
           </div>
           <div className={styles.field}>
             <label htmlFor="country">Country</label>
-            <select id="country" name="country" autoComplete="country-name" value={form.country} onChange={e => set('country', e.target.value)}>
-              <option value="IE">Ireland</option>
-              <option value="GB">United Kingdom</option>
-              <option value="US">United States</option>
-              <option value="DE">Germany</option>
-              <option value="FR">France</option>
-              <option value="IT">Italy</option>
-              <option value="ES">Spain</option>
-              <option value="AU">Australia</option>
-              <option value="CA">Canada</option>
+            <select id="country" name="country" autoComplete="country" required value={form.country} disabled={!ready} onChange={e => set('country', e.target.value)}>
+              {!allowed.includes(form.country) && <option value={form.country} disabled>{deliveryCountryName(form.country)} · unavailable</option>}
+              {allowed.map(code => <option value={code} key={code}>{deliveryCountryName(code)}</option>)}
             </select>
           </div>
         </div>
@@ -97,7 +88,7 @@ export default function AddressesPage() {
         {error && <p className={styles.errorMsg} role="alert">{error}</p>}
         {saved && <p className={styles.successMsg} role="status">Address saved</p>}
 
-        <button type="submit" className={styles.saveBtn} disabled={saving} aria-busy={saving}>
+        <button type="submit" className={styles.saveBtn} disabled={saving || !ready || !allowed.length} aria-busy={saving}>
           {saving ? 'Saving…' : 'Save address'}
         </button>
       </form>

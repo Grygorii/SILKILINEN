@@ -43,7 +43,7 @@ async function processCartRecovery() {
         const bought = await Order.exists({ browserSessionId: cart.sessionId, status: { $in: PAID } });
         if (bought) continue;
 
-        await sendCartRecoveryEmail(cart, win.seq);
+        if (!(await sendCartRecoveryEmail(cart, win.seq))) continue;
         // timestamps:false so recording the send doesn't bump updatedAt and
         // skew the next window.
         await Cart.updateOne(

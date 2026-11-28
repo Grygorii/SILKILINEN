@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { useCart } from '@/context/CartContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import { trackBeginCheckout, trackEvent } from '@/lib/analytics';
@@ -19,7 +19,8 @@ import Button from '@/components/ui/Button';
 import GoogleCheckoutSignIn from '@/components/GoogleCheckoutSignIn';
 import UKShipBadge from '@/components/UKShipBadge';
 import styles from './page.module.css';
-import { DELIVERY_COUNTRIES } from '@/lib/deliveryCountries';
+import { byDeliveryCountryName, deliveryCountryName, type PublicDeliveryMethod } from '@/lib/deliveryCountries';
+import { useDeliveryCountries } from '@/lib/useFreeShipping';
 import { usePathname } from 'next/navigation';
 import { localeFromPathname, localeHref } from '@/lib/i18n';
 import { getDictionary, type StorefrontDictionary } from '@/lib/dictionaries';
@@ -27,7 +28,7 @@ import { getDictionary, type StorefrontDictionary } from '@/lib/dictionaries';
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
 const API = process.env.NEXT_PUBLIC_API_URL;
 
-type ShippingInfo = { cost: number; label: string; isFree: boolean };
+type ShippingInfo = PublicDeliveryMethod & { isFree: boolean };
 type SummaryItem = { name: string; price: number; colour?: string; size?: string; quantity: number };
 type OrderSummary = {
   // The backend-validated line items the totals below are computed from. Render
@@ -41,14 +42,35 @@ type OrderSummary = {
   // null when accepted, or when no code was attempted.
   discountError?: string | null;
   shipping: ShippingInfo;
+  shippingOptions?: ShippingInfo[];
+  shippingCountry?: string;
   total: number;
   // The amounts above are already in the charge currency; the symbol renders them.
   currency?: string;
   currencySymbol?: string;
 };
 
-// All countries covered by our shipping tiers
-const ALLOWED_COUNTRIES = DELIVERY_COUNTRIES;
+function DeliveryChoices({ summary, disabled, onChange }: {
+  summary: OrderSummary; disabled: boolean; onChange: (id: string) => void;
+}) {
+  const options = summary.shippingOptions || [];
+  if (!options.length) return null;
+  return (
+    <fieldset className={styles.deliveryChoices} disabled={disabled}>
+      <legend>Delivery service</legend>
+      {options.map(option => (
+        <label className={styles.deliveryChoice} key={option.id}>
+          <input type="radio" name="checkout-delivery-service" checked={summary.shipping.id === option.id} onChange={() => onChange(option.id)} />
+          <span><strong>{option.label}</strong><small>
+            {option.deliveryMin === option.deliveryMax ? option.deliveryMin : option.deliveryMin + '–' + option.deliveryMax} business days
+            {option.tracked === true ? ' · Tracked' : option.tracked === false ? ' · Untracked' : ''}
+          </small></span>
+          <span>{option.isFree ? 'Free' : (summary.currencySymbol ?? '€') + option.cost.toFixed(2)}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
 
 // ── Payment + address form (must be inside <Elements>) ────────────────────────
 
@@ -56,6 +78,11 @@ function PaymentForm({
   summary,
   onSuccess,
   onCountryChange,
+  onServiceChange,
+  onEmailBlur,
+  currentCountry,
+  countries,
+  pricing,
   defaultEmail,
   defaultName,
   defaultPhone,
@@ -67,6 +94,11 @@ function PaymentForm({
   summary: OrderSummary;
   onSuccess: () => void;
   onCountryChange: (country: string) => void;
+  onServiceChange: (id: string) => void;
+  onEmailBlur: (email: string) => Promise<OrderSummary | null>;
+  currentCountry: string;
+  countries: string[];
+  pricing: boolean;
   defaultEmail: string;
   defaultName?: string;
   defaultPhone?: string;
@@ -74,22 +106,17 @@ function PaymentForm({
   // Bump when the signed-in identity changes so AddressElement re-mounts
   // and picks up the new defaultValues (Stripe Elements don't update
   // their defaults after mount).
-  prefillVersion: number;
-  onBeforeSubmit: (email: string) => Promise<void>;
+  prefillVersion: string;
+  onBeforeSubmit: (email: string, country: string) => Promise<OrderSummary | null>;
   copy: StorefrontDictionary['checkout'];
 }) {
   const stripe = useStripe();
   const elements = useElements();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [email, setEmail] = useState(defaultEmail);
+  const [editedEmail, setEmail] = useState<string | null>(null);
+  const email = editedEmail ?? defaultEmail;
   const [emailError, setEmailError] = useState('');
-
-  // Pre-fill when logged-in customer loads after mount
-  useEffect(() => {
-    if (defaultEmail && !email) setEmail(defaultEmail);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [defaultEmail]);
 
   // Conservative email regex — must have local@domain.tld with a real
   // TLD. Catches typos ("foo@bar", "foo@bar.") that HTML5 `type=email`
@@ -115,12 +142,12 @@ function PaymentForm({
     // are precisely the ones who typed their address and then stopped, and they
     // were the ones we never captured. Fire-and-forget: this must never delay
     // or block the payment form.
-    if (isValidEmail(email)) onBeforeSubmit(email.trim()).catch(() => {});
+    if (isValidEmail(email)) void onEmailBlur(email.trim());
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!stripe || !elements) return;
+    if (!stripe || !elements || pricing || submitting) return;
 
     if (!isValidEmail(email)) {
       setEmailError('Please enter a valid email address.');
@@ -132,20 +159,32 @@ function PaymentForm({
     setSubmitting(true);
     setError('');
 
-    // Persist email to PaymentIntent before confirming so webhook can read it
-    await onBeforeSubmit(email.trim());
+    try {
+      const address = await elements.getElement(AddressElement)?.getValue();
+      if (!address?.complete) throw new Error('Complete your delivery address before paying.');
+      const latest = await onBeforeSubmit(email.trim(), address.value.address.country);
+      if (!latest) throw new Error('Delivery pricing could not be confirmed. Check the selected service and try again.');
+      const { error: refreshError } = await elements.fetchUpdates();
+      if (refreshError) throw new Error(refreshError.message);
+      if (latest.total !== summary.total || latest.shipping.id !== summary.shipping.id || latest.shippingCountry !== summary.shippingCountry) {
+        throw new Error('Your order total or delivery service changed. Review the updated summary, then continue.');
+      }
 
-    const { error: stripeError } = await stripe.confirmPayment({
-      elements,
-      confirmParams: { return_url: `${window.location.origin}/success` },
-      redirect: 'if_required',
-    });
-
-    if (stripeError) {
-      setError(stripeError.message || 'Payment failed. Please try again.');
-      setSubmitting(false);
-    } else {
+      const { name, phone, address: postalAddress } = address.value;
+      const { error: stripeError } = await stripe.confirmPayment({
+        elements,
+        confirmParams: {
+          return_url: window.location.origin + '/success',
+          shipping: { name, phone, address: { ...postalAddress, line2: postalAddress.line2 || undefined } },
+        },
+        redirect: 'if_required',
+      });
+      if (stripeError) throw new Error(stripeError.message || 'Payment failed. Please try again.');
       onSuccess();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Payment failed. Please try again.');
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -163,10 +202,10 @@ function PaymentForm({
           city: defaultAddress?.city || '',
           state: defaultAddress?.state || '',
           postal_code: defaultAddress?.postal_code || '',
-          country: defaultAddress?.country || 'IE',
+          country: currentCountry,
         },
       }
-    : { address: { country: 'IE' as const } };
+    : { address: { country: currentCountry } };
 
   return (
     <form onSubmit={handleSubmit} className={styles.paymentForm}>
@@ -200,7 +239,7 @@ function PaymentForm({
         key={prefillVersion}
         options={{
           mode: 'shipping',
-          allowedCountries: [...ALLOWED_COUNTRIES],
+          allowedCountries: countries,
           // Phone is shown but the customer can leave it blank — every
           // other address field stays required by Stripe's per-country
           // rules (name, line1, city, state where applicable, postcode).
@@ -210,9 +249,11 @@ function PaymentForm({
         }}
         onChange={(event) => {
           const country = event.value?.address?.country;
-          if (country) onCountryChange(country);
+          if (country && !submitting) onCountryChange(country);
         }}
       />
+
+      <DeliveryChoices summary={summary} disabled={pricing || submitting} onChange={onServiceChange} />
 
       <h2 className={styles.sectionTitle} style={{ marginTop: '28px' }}>Payment</h2>
       <PaymentElement options={{ layout: 'tabs' }} />
@@ -220,7 +261,7 @@ function PaymentForm({
       {error && <p className={styles.payError}>{error}</p>}
       <Button
         type="submit"
-        variant={(!stripe || submitting) ? 'disabled' : 'primary'}
+        variant={(!stripe || pricing || submitting) ? 'disabled' : 'primary'}
       >
         {submitting ? copy.processing.toUpperCase() : `${copy.continuePayment.toUpperCase()} · ${summary.currencySymbol ?? '€'}${summary.total.toFixed(2)}`}
       </Button>
@@ -236,7 +277,12 @@ export default function CheckoutPage() {
   const { cart, clearCart, removeFromCart } = useCart();
   const { currency, format } = useCurrency();
   const { customer, refresh: refreshCustomer } = useCustomer();
+  const { countries, ready: deliveryReady } = useDeliveryCountries();
+  const allowedCountries = [...countries].sort(byDeliveryCountryName);
+  const countryKey = allowedCountries.join(',');
+  const savedCountry = customer?.defaultShippingAddress?.country?.trim().toUpperCase() || '';
   const [discountInput, setDiscountInput] = useState('');
+  const [destinationChoice, setDestinationChoice] = useState('');
   const [clientSecret, setClientSecret] = useState('');
   const [summary, setSummary] = useState<OrderSummary | null>(null);
   const [loading, setLoading] = useState(false);
@@ -278,21 +324,29 @@ export default function CheckoutPage() {
   // Bumped every time the signed-in customer identity changes so the
   // Stripe AddressElement (which doesn't update defaultValues after
   // mount) re-mounts with fresh prefill values.
-  const [prefillVersion, setPrefillVersion] = useState(0);
-  useEffect(() => {
-    if (customer?._id) setPrefillVersion(v => v + 1);
-  }, [customer?._id]);
+  const prefillVersion = customer?._id || 'guest';
   const [discountError, setDiscountError] = useState('');
   const [appliedCode, setAppliedCode] = useState('');
 
   // Refs so updateIntent always reads current values without triggering effects
   const paymentIntentIdRef = useRef('');
   const clientSecretRef = useRef('');
-  const countryRef = useRef('IE');
+  const countryRef = useRef('');
+  const shippingMethodRef = useRef('');
+  const priceVersion = useRef(0);
+  const intentUpdates = useRef<Promise<void>>(Promise.resolve());
+  const currentCountry = allowedCountries.includes(destinationChoice) ? destinationChoice
+    : allowedCountries.includes(savedCountry) ? savedCountry
+      : allowedCountries.includes('IE') ? 'IE' : allowedCountries[0] || '';
+  const previousCartKey = useRef('');
   const appliedCodeRef = useRef('');
 
-  // Keep appliedCodeRef in sync
-  useEffect(() => { appliedCodeRef.current = appliedCode; }, [appliedCode]);
+  function applySummary(next: OrderSummary) {
+    setSummary(next);
+    const code = next.discountCode || '';
+    setAppliedCode(code);
+    appliedCodeRef.current = code;
+  }
 
   // Re-validate the intent whenever the cart composition changes, so the totals
   // ALWAYS match the line items shown. Keyed on each line's id+variant+qty.
@@ -301,20 +355,10 @@ export default function CheckoutPage() {
   // cart slide-over while on checkout. Without this the totals froze to the
   // first snapshot and drifted from the displayed lines.
   const cartKey = cart.map(i => `${i.productId || i.bundleId}:${i.colour}:${i.size}:${i.quantity}`).join('|') + `|${currency}`;
-  useEffect(() => {
-    if (cart.length === 0) return;
-    // Before the customer reaches the payment step we only PRICE the cart — no
-    // Stripe intent. Creating one on page load meant every visitor who merely
-    // opened checkout became an "Incomplete" payment in Stripe, burying the
-    // real abandoned carts. Once they've advanced, keep the existing behaviour:
-    // recreate the intent so the charge can never drift from the lines shown.
-    if (paymentIntentIdRef.current) createIntent();
-    else fetchQuote();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cartKey]);
 
   // Priced order summary WITHOUT a Stripe intent — same validation, same totals.
-  async function fetchQuote(discountCode?: string): Promise<OrderSummary | null> {
+  async function fetchQuote(discountCode?: string, country = currentCountry): Promise<OrderSummary | null> {
+    const version = ++priceVersion.current;
     setLoading(true);
     setIntentError('');
     try {
@@ -330,30 +374,34 @@ export default function CheckoutPage() {
             colour: i.colour,
             size: i.size,
           })),
-          shippingCountry: countryRef.current || 'IE',
+          shippingCountry: country,
+          shippingMethodId: shippingMethodRef.current,
           discountCode: discountCode !== undefined ? discountCode : (appliedCodeRef.current || undefined),
           currency,
         }),
       });
+      const data = await res.json();
+      if (version !== priceVersion.current) return null;
       if (!res.ok) {
-        const err = await res.json();
+        if (res.status === 409) shippingMethodRef.current = '';
+        const err = data;
         setIntentError(err.error || 'Could not load your order');
         setUnavailable(err.unavailable || null);
         return null;
       }
-      const data = await res.json();
-      setSummary(data.orderSummary);
-      if (data.orderSummary.discountCode) setAppliedCode(data.orderSummary.discountCode);
+      applySummary(data.orderSummary);
       return data.orderSummary;
     } catch {
-      setIntentError('Network error. Please try again.');
+      if (version === priceVersion.current) setIntentError('Network error. Please try again.');
       return null;
     } finally {
-      setLoading(false);
+      if (version === priceVersion.current) setLoading(false);
     }
   }
 
   async function createIntent() {
+    const version = ++priceVersion.current;
+    const country = currentCountry;
     // The moment the customer commits to paying — a distinct funnel stage from
     // "opened checkout", and only meaningful now that the intent is created on
     // a deliberate click rather than on page load.
@@ -377,7 +425,8 @@ export default function CheckoutPage() {
           })),
           // Preserve the chosen country + applied discount across a re-validate
           // (cart change) so the recreated intent doesn't reset them.
-          shippingCountry: countryRef.current || 'IE',
+          shippingCountry: country,
+          shippingMethodId: shippingMethodRef.current,
           discountCode: appliedCodeRef.current || undefined,
           currency,
           attribution,
@@ -386,74 +435,104 @@ export default function CheckoutPage() {
         }),
       });
 
+      const data = await res.json();
+      if (version !== priceVersion.current) return;
       if (!res.ok) {
-        const err = await res.json();
+        if (res.status === 409) shippingMethodRef.current = '';
+        const err = data;
         setIntentError(err.error || 'Could not initialise checkout');
         setUnavailable(err.unavailable || null);
         return;
       }
 
-      const data = await res.json();
+      countryRef.current = country;
       setClientSecret(data.clientSecret);
       clientSecretRef.current = data.clientSecret;
       paymentIntentIdRef.current = data.paymentIntentId;
-      setSummary(data.orderSummary);
+      applySummary(data.orderSummary);
     } catch {
-      setIntentError('Network error. Please try again.');
+      if (version === priceVersion.current) setIntentError('Network error. Please try again.');
     } finally {
-      setLoading(false);
+      if (version === priceVersion.current) setLoading(false);
     }
   }
 
-  // Updates the existing PaymentIntent (amount + metadata) without changing
-  // clientSecret — so the mounted Elements / AddressElement aren't destroyed.
-  async function updateIntent(country: string, discountCode?: string): Promise<OrderSummary | null> {
+  // Serialise amount changes for this PaymentIntent. A late country or email
+  // update must not overwrite the final service and amount used for payment.
+  async function updateIntent(country: string, discountCode?: string, email?: string): Promise<OrderSummary | null> {
     const piId = paymentIntentIdRef.current;
     if (!piId) return null;
+    const version = ++priceVersion.current;
+    const clientSecret = clientSecretRef.current;
+    const method = shippingMethodRef.current;
+    const code = discountCode ?? appliedCodeRef.current;
     setLoading(true);
-    try {
-      const res = await fetch(`${API}/api/v2/checkout/update-intent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          paymentIntentId: piId,
-          clientSecret: clientSecretRef.current,
-          shippingCountry: country,
-          // undefined = keep existing; '' = remove; string = apply new code
-          discountCode: discountCode !== undefined ? discountCode : (appliedCodeRef.current || undefined),
-        }),
-      });
-      if (!res.ok) return null;
-      const data = await res.json();
-      setSummary(data.orderSummary);
-      if (data.orderSummary.discountCode) {
-        setAppliedCode(data.orderSummary.discountCode);
+    setIntentError('');
+
+    const update = async () => {
+      if (piId !== paymentIntentIdRef.current || version !== priceVersion.current) return null;
+      try {
+        const response = await fetch(API + '/api/v2/checkout/update-intent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            paymentIntentId: piId, clientSecret, shippingCountry: country,
+            shippingMethodId: method, discountCode: code, email,
+          }),
+        });
+        const data = await response.json();
+        if (piId !== paymentIntentIdRef.current || version !== priceVersion.current) return null;
+        if (!response.ok) {
+          if (response.status === 409) shippingMethodRef.current = '';
+          setIntentError(data.error || 'Could not update your delivery and order total.');
+          return null;
+        }
+        applySummary(data.orderSummary);
+        return data.orderSummary as OrderSummary;
+      } catch {
+        if (version === priceVersion.current) setIntentError('Could not update your order. Please try again.');
+        return null;
+      } finally {
+        if (version === priceVersion.current) setLoading(false);
       }
-      return data.orderSummary;
-    } catch {
-      return null;
-    } finally {
-      setLoading(false);
-    }
+    };
+    const pending = intentUpdates.current.then(update);
+    intentUpdates.current = pending.then(() => undefined);
+    return pending;
   }
 
-  async function setIntentEmail(email: string) {
-    const piId = paymentIntentIdRef.current;
-    if (!piId || !email) return;
-    try {
-      await fetch(`${API}/api/v2/checkout/update-intent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          paymentIntentId: piId,
-          clientSecret: clientSecretRef.current,
-          shippingCountry: countryRef.current,
-          discountCode: appliedCodeRef.current || undefined,
-          email,
-        }),
-      });
-    } catch { /* don't block payment if email update fails */ }
+  function syncPaymentEmail(email: string) {
+    return updateIntent(currentCountry, undefined, email);
   }
+
+  function confirmDelivery(email: string, country: string) {
+    if (country !== countryRef.current) {
+      shippingMethodRef.current = '';
+      setDestinationChoice(country);
+    }
+    countryRef.current = country;
+    return updateIntent(country, undefined, email);
+  }
+
+  const refreshPricing = useEffectEvent(() => {
+    if (cart.length === 0 || !deliveryReady || !countryKey) return;
+    // Before the customer reaches the payment step we only PRICE the cart — no
+    // Stripe intent. Creating one on page load meant every visitor who merely
+    // opened checkout became an "Incomplete" payment in Stripe, burying the
+    // real abandoned carts. Once they've advanced, keep the existing behaviour:
+    // recreate the intent so the charge can never drift from the lines shown.
+    const changedCart = previousCartKey.current !== cartKey;
+    previousCartKey.current = cartKey;
+    if (paymentIntentIdRef.current) {
+      if (!allowedCountries.includes(countryRef.current)) {
+        countryRef.current = currentCountry;
+        shippingMethodRef.current = '';
+        void updateIntent(currentCountry);
+      } else if (changedCart) void createIntent();
+    } else void fetchQuote();
+  });
+
+  useEffect(() => { refreshPricing(); }, [cartKey, countryKey, deliveryReady, savedCountry]);
 
   async function applyDiscount() {
     setDiscountError('');
@@ -461,7 +540,7 @@ export default function CheckoutPage() {
     // Before the payment step there is no intent to update — re-price instead.
     const code = discountInput.trim();
     const result = paymentIntentIdRef.current
-      ? await updateIntent(countryRef.current, code)
+      ? await updateIntent(currentCountry, code)
       : await fetchQuote(code);
     if (!result?.discountCode) {
       // Prefer the specific reason from the backend (expired, already used,
@@ -472,15 +551,25 @@ export default function CheckoutPage() {
   }
 
   function handleCountryChange(country: string) {
-    if (country === countryRef.current) return;
+    const lastCountry = paymentIntentIdRef.current ? countryRef.current : currentCountry;
+    if (country === lastCountry) return;
     countryRef.current = country;
-    updateIntent(country);
+    setDestinationChoice(country);
+    shippingMethodRef.current = '';
+    if (paymentIntentIdRef.current) void updateIntent(country);
+    else void fetchQuote(undefined, country);
+  }
+
+  function handleServiceChange(id: string) {
+    shippingMethodRef.current = id;
+    if (paymentIntentIdRef.current) void updateIntent(currentCountry);
+    else void fetchQuote();
   }
 
   function handleSuccess() {
     rememberConfirmation(paymentIntentIdRef.current, clientSecretRef.current);
     clearCart();
-    window.location.href = localeHref(locale, '/success');
+    window.location.assign(localeHref(locale, '/success'));
   }
 
   if (cart.length === 0) {
@@ -510,6 +599,10 @@ export default function CheckoutPage() {
           {intentError && (
             <div className={styles.intentError}>
               <p style={{ margin: 0 }}>{intentError}</p>
+              {!unavailable && currentCountry && <button type="button" className={styles.retryQuote} onClick={() => {
+                if (clientSecret) void updateIntent(currentCountry);
+                else void fetchQuote();
+              }}>Refresh delivery options</button>}
               {unavailable && (
                 <button
                   type="button"
@@ -533,7 +626,8 @@ export default function CheckoutPage() {
             </div>
           )}
 
-          {clientSecret && summary ? (
+          {deliveryReady && !allowedCountries.length && <p className={styles.intentError}>Delivery is currently unavailable.</p>}
+          {clientSecret && summary && allowedCountries.length ? (
             <Elements
               // Key by clientSecret: when the cart changes we recreate the
               // intent (new secret), and Stripe Elements can't swap secrets in
@@ -557,10 +651,15 @@ export default function CheckoutPage() {
                 summary={summary}
                 onSuccess={handleSuccess}
                 onCountryChange={handleCountryChange}
+                onServiceChange={handleServiceChange}
+                onEmailBlur={syncPaymentEmail}
+                currentCountry={currentCountry}
+                countries={allowedCountries}
+                pricing={loading || Boolean(summary.shippingCountry && summary.shippingCountry !== currentCountry)}
                 defaultEmail={customer?.email || ''}
                 defaultName={customer ? `${customer.firstName || ''} ${customer.lastName || ''}`.trim() : undefined}
                 defaultPhone={customer?.phone || undefined}
-                defaultAddress={customer?.defaultShippingAddress ? {
+                defaultAddress={customer?.defaultShippingAddress && savedCountry === currentCountry ? {
                   line1:       customer.defaultShippingAddress.line1,
                   line2:       customer.defaultShippingAddress.line2,
                   city:        customer.defaultShippingAddress.city,
@@ -569,28 +668,22 @@ export default function CheckoutPage() {
                   country:     customer.defaultShippingAddress.country,
                 } : null}
                 prefillVersion={prefillVersion}
-                onBeforeSubmit={setIntentEmail}
+                onBeforeSubmit={confirmDelivery}
                 copy={copy}
               />
             </Elements>
-          ) : summary ? (
-            // The payment step is entered deliberately. Stripe's PaymentElement
-            // needs a clientSecret to mount, so the intent is created here — on
-            // a real click — rather than on page load. Everything downstream
-            // (Elements, confirmPayment, update-intent, the webhook) is
-            // unchanged; only the moment of creation moved.
+          ) : deliveryReady && allowedCountries.length ? (
             <div className={styles.payGate}>
-              <p className={styles.payGateNote}>
-                Your order is ready. Continue to enter delivery and payment details.
-              </p>
-              <Button
-                variant={loading ? 'disabled' : 'primary'}
-                onClick={() => { if (!loading) createIntent(); }}
-              >
+              <label htmlFor="checkout-country" className={styles.fieldLabel}>{copy.country}</label>
+              <select id="checkout-country" className={styles.select} value={currentCountry} autoComplete="country" onChange={e => handleCountryChange(e.target.value)}>
+                {allowedCountries.map(code => <option value={code} key={code}>{deliveryCountryName(code)}</option>)}
+              </select>
+              {summary && <DeliveryChoices summary={summary} disabled={loading || Boolean(summary.shippingCountry && summary.shippingCountry !== currentCountry)} onChange={handleServiceChange} />}
+              <Button variant={loading || !summary || Boolean(summary.shippingCountry && summary.shippingCountry !== currentCountry) ? 'disabled' : 'primary'} onClick={() => { if (!loading) void createIntent(); }}>
                 {loading ? copy.processing.toUpperCase() : copy.continuePayment.toUpperCase()}
               </Button>
             </div>
-          ) : loading ? (
+          ) : !deliveryReady || loading ? (
             <p className={styles.loadingMsg}>Preparing secure payment…</p>
           ) : null}
         </div>

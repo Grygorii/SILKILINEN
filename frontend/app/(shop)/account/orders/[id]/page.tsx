@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
-import { orderMoney } from '@/lib/orderMoney';
+import { orderMoney, orderTotalMoney } from '@/lib/orderMoney';
 import styles from '../../account.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -18,6 +18,12 @@ type Order = {
   total: number;
   shippingCost: number;
   shippingMethod: string;
+  shippingTracked?: boolean;
+  shippingDeliveryMin?: number;
+  shippingDeliveryMax?: number;
+  chargedTotal?: number;
+  subtotal?: number;
+  discountAmount?: number;
   status: string;
   statusHistory: StatusEntry[];
   createdAt: string;
@@ -135,21 +141,25 @@ export default function OrderDetailPage() {
                   </div>
                 ))}
               </div>
-              {(order.shippingCost ?? 0) > 0 && (
+              {(order.shippingCost > 0 || order.shippingMethod) && (
                 <div className={styles.totalRow}>
                   <span>Shipping{order.shippingMethod ? ` (${order.shippingMethod})` : ''}</span>
-                  <span>{orderMoney(order, order.shippingCost)}</span>
+                  <span>{order.shippingCost ? orderMoney(order, order.shippingCost) : 'Free'}</span>
                 </div>
               )}
               <div className={styles.totalRow}>
                 <strong>Total</strong>
-                <strong>{orderMoney(order, (order.total ?? 0) + (order.shippingCost ?? 0))}</strong>
+                <strong>{orderTotalMoney(order)}</strong>
               </div>
             </div>
 
             {/* Shipping address */}
             <div className={styles.section}>
-              <p className={styles.sectionTitle}>Shipped to</p>
+              <p className={styles.sectionTitle}>Delivery address</p>
+              {order.shippingMethod && order.shippingDeliveryMax !== undefined && <p className={styles.trackingMeta}>
+                {order.shippingMethod}{order.shippingTracked === true ? ' · Tracked' : order.shippingTracked === false ? ' · Untracked' : ''}
+                {order.shippingDeliveryMin === undefined ? '' : ' · ' + (order.shippingDeliveryMin === order.shippingDeliveryMax ? order.shippingDeliveryMax : order.shippingDeliveryMin + '–' + order.shippingDeliveryMax) + ' business days'}
+              </p>}
               <p style={{ fontSize: 14, color: 'var(--dark)', lineHeight: 1.6 }}>{addrStr}</p>
             </div>
 

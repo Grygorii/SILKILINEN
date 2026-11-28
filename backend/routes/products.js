@@ -385,7 +385,7 @@ router.post('/:id/drop-hint', lightRateLimit, async function(req, res) {
     const primaryImg = product.images?.find(i => i.isPrimary) ?? product.images?.[0];
     const FRONTEND = SITE_URL;
 
-    await sendDropAHint({
+    const sent = await sendDropAHint({
       recipientName,
       recipientEmail,
       senderName,
@@ -395,7 +395,7 @@ router.post('/:id/drop-hint', lightRateLimit, async function(req, res) {
       productImage: primaryImg?.url || product.image || null,
       price: product.price,
     });
-
+    if (!sent) return res.status(503).json({ error: 'Product hints are temporarily unavailable' });
     res.json({ success: true });
   } catch (err) {
     console.error(err);

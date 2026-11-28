@@ -102,8 +102,8 @@ router.post('/winback', emailBlastLimit, async (req, res) => {
     for (const c of customers) {
       if (usedSilk10.has((c.email || '').toLowerCase())) { skipped++; continue; }
       try {
-        await sendWinbackReminder({ email: c.email, firstName: c.firstName, customerId: c._id });
-        sent++;
+        if (await sendWinbackReminder({ email: c.email, firstName: c.firstName, customerId: c._id })) sent++;
+        else skipped++;
       } catch (err) {
         console.error('[winback] send failed:', maskEmail(c.email), err.message);
         skipped++;

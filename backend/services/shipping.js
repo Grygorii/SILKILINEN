@@ -1,16 +1,14 @@
-// Shipping rate tiers — SILKILINEN ships from Derry, Northern Ireland
-// Northern Ireland uses GB country code → treated as UK (no customs for ROI)
-//
-// Rates are editable from the admin (Settings → Shipping). The hardcoded
-// tiers below are the DEFAULTS; numeric overrides (cost, freeThreshold,
-// deliveryMin/Max) are stored in SystemState under 'shippingRateOverrides'
-// and merged into an in-memory cache at boot and on every admin save. The
-// public interface stays synchronous — checkout/cart call sites are
-// untouched, and any DB problem just means defaults apply.
+'use strict';
 
 const SystemState = require('../models/SystemState');
 
+const { DEFAULT_COUNTRIES, countryCode } = require('../config/deliveryCountries');
+
 const OVERRIDES_KEY = 'shippingRateOverrides';
+const SETTINGS_KEY = 'deliverySettings';
+const INITIAL_OFFER = { enabled: true, threshold: null };
+let delivery = { offer: INITIAL_OFFER, countries: {} };
+let refreshSequence = 0;
 
 const TIERS = [
   {
@@ -75,27 +73,46 @@ function effectiveTier(tier) {
   return merged;
 }
 
-// Load saved overrides into the in-memory cache. Called once after the DB
-// connects and again after every admin save. Failures are non-fatal —
-// defaults keep checkout working.
+function applySettings(value) {
+  delivery = {
+    offer: { ...INITIAL_OFFER, ...value?.offer },
+    countries: value?.countries || {},
+  };
+}
+
 async function loadShippingOverrides() {
+  const sequence = ++refreshSequence;
   try {
-    const doc = await SystemState.findOne({ key: OVERRIDES_KEY }).lean();
-    overrides = (doc && typeof doc.value === 'object' && doc.value) || {};
+    const docs = await SystemState.find({ key: { $in: [OVERRIDES_KEY, SETTINGS_KEY] } }).lean();
+    if (sequence !== refreshSequence) return;
+    overrides = docs.find(doc => doc.key === OVERRIDES_KEY)?.value || {};
+    applySettings(docs.find(doc => doc.key === SETTINGS_KEY)?.value);
   } catch (err) {
-    console.warn('[shipping] could not load rate overrides, using defaults:', err.message);
-    overrides = {};
+    console.warn('[shipping] could not refresh delivery settings:', err.code || err.name);
   }
 }
 
-// Persist new overrides (validated by the route) and refresh the cache.
 async function saveShippingOverrides(next) {
-  await SystemState.findOneAndUpdate(
-    { key: OVERRIDES_KEY },
-    { value: next },
-    { upsert: true },
-  );
+  await SystemState.findOneAndUpdate({ key: OVERRIDES_KEY }, { value: next }, { upsert: true });
+  refreshSequence++;
   overrides = next;
+}
+
+async function saveDeliveryField(path, value) {
+  const doc = await SystemState.findOneAndUpdate(
+    { key: SETTINGS_KEY }, { $set: { ['value.' + path]: value } }, { upsert: true, returnDocument: 'after' },
+  ).lean();
+  refreshSequence++;
+  applySettings(doc.value);
+}
+
+function saveDeliveryOffer(offer) {
+  return saveDeliveryField('offer', offer);
+}
+
+function saveDeliveryCountry(code, config) {
+  if (countryCode(code) !== code) throw new TypeError('Invalid delivery country');
+  return saveDeliveryField('countries.' + code, config);
 }
 
 // All tiers with defaults + currently effective values — for the admin UI.
@@ -108,39 +125,94 @@ function getEffectiveRates() {
   }));
 }
 
-function getTierForCountry(countryCode) {
-  if (!countryCode) return null;
-  const code = countryCode.toUpperCase();
-  const tier = TIERS.find(t => t.countries.includes(code)) || WORLDWIDE;
-  return effectiveTier(tier);
+function getTierForCountry(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const code = value.trim().toUpperCase();
+  return effectiveTier(TIERS.find(tier => tier.countries.includes(code)) || WORLDWIDE);
 }
 
-/**
- * Calculate shipping for a given country and order subtotal.
- * Returns { cost, isFree, label, freeThreshold, deliveryMin, deliveryMax }
- */
-function calculateShipping(countryCode, subtotal = 0) {
-  const tier = getTierForCountry(countryCode);
-  if (!tier) {
-    const w = effectiveTier(WORLDWIDE);
-    return { cost: w.cost, isFree: false, label: w.label, freeThreshold: w.freeThreshold, deliveryMin: w.deliveryMin, deliveryMax: w.deliveryMax };
-  }
-  const isFree = subtotal >= tier.freeThreshold;
+function inheritedMethod(tier) {
   return {
-    cost: isFree ? 0 : tier.cost,
-    isFree,
-    label: tier.label,
-    freeThreshold: tier.freeThreshold,
-    deliveryMin: tier.deliveryMin,
-    deliveryMax: tier.deliveryMax,
+    id: 'standard', label: 'Standard delivery', cost: tier.cost,
+    deliveryMin: tier.deliveryMin, deliveryMax: tier.deliveryMax,
+    active: true, tracked: null, freeEligible: true,
   };
 }
 
+function getCountryDelivery(code) {
+  const tier = getTierForCountry(code) || effectiveTier(WORLDWIDE);
+  const saved = delivery.countries[code];
+  return {
+    country: code,
+    region: tier.label,
+    enabled: saved?.enabled ?? DEFAULT_COUNTRIES.includes(code),
+    inherited: !saved?.methods,
+    methods: saved?.methods || [inheritedMethod(tier)],
+  };
+}
+
+function getManagedCountries() {
+  return [...new Set([...DEFAULT_COUNTRIES, ...Object.keys(delivery.countries)])];
+}
+
+function getDeliverySettings() {
+  return { offer: delivery.offer, countries: getManagedCountries().map(getCountryDelivery) };
+}
+
+function offerThreshold(tier, method) {
+  if (!delivery.offer.enabled || !method.freeEligible) return null;
+  return delivery.offer.threshold ?? tier.freeThreshold;
+}
+
+function rateFor(method, tier, subtotal, hasCountry = true) {
+  const freeThreshold = offerThreshold(tier, method);
+  const isFree = method.cost === 0 || (hasCountry && freeThreshold !== null && subtotal >= freeThreshold);
+  return {
+    id: method.id, label: method.label, tracked: method.tracked,
+    cost: isFree ? 0 : method.cost, isFree, freeThreshold,
+    deliveryMin: method.deliveryMin, deliveryMax: method.deliveryMax,
+  };
+}
+
+function getDeliveryOptions(value, subtotal) {
+  const code = countryCode(value);
+  if (!code) return [];
+  const country = getCountryDelivery(code);
+  if (!country.enabled) return [];
+  const tier = getTierForCountry(code);
+  return country.methods.filter(method => method.active).map(method => rateFor(method, tier, subtotal));
+}
+
+function getPublicDelivery() {
+  const destinations = getManagedCountries().flatMap(country => {
+    const config = getCountryDelivery(country);
+    if (!config.enabled) return [];
+    const methods = config.methods.filter(method => method.active).map(method => {
+      const { id, label, cost, tracked, deliveryMin, deliveryMax } = method;
+      return { id, label, cost, tracked, deliveryMin, deliveryMax, freeThreshold: offerThreshold(getTierForCountry(country), method) };
+    });
+    return methods.length ? [{ country, region: config.region, methods }] : [];
+  });
+  const thresholds = destinations.map(({ methods }) => {
+    const available = methods.map(method => method.cost === 0 ? 0 : method.freeThreshold).filter(value => value !== null);
+    return available.length ? Math.min(...available) : null;
+  });
+  const universalFreeThreshold = thresholds.length && thresholds.every(value => value !== null) ? Math.max(...thresholds) : null;
+  return { destinations, universalFreeThreshold };
+}
+
+function calculateShipping(value, subtotal = 0, methodId) {
+  const code = countryCode(value);
+  const options = getDeliveryOptions(code, subtotal);
+  if (options.length) return options.find(option => option.id === methodId) || options[0];
+
+  // Preserve the regional fallback for cart previews and older order records.
+  // Checkout separately validates that the country and service are available.
+  const tier = getTierForCountry(value) || effectiveTier(WORLDWIDE);
+  return rateFor({ ...inheritedMethod(tier), label: tier.label }, tier, subtotal, Boolean(value));
+}
+
 module.exports = {
-  calculateShipping,
-  getTierForCountry,
-  loadShippingOverrides,
-  saveShippingOverrides,
-  getEffectiveRates,
-  NUMERIC_FIELDS,
+  calculateShipping, getTierForCountry, getDeliveryOptions, getDeliverySettings, getPublicDelivery,
+  loadShippingOverrides, saveShippingOverrides, saveDeliveryOffer, saveDeliveryCountry, getEffectiveRates, NUMERIC_FIELDS,
 };

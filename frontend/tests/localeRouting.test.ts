@@ -13,10 +13,12 @@ describe('storefront locale routing', () => {
     expect(response.cookies.get('slk_locale')?.value).toBe('fr');
   });
 
-  it.each([
+  const backgroundRequestHeaders: Record<string, string>[] = [
     { 'sec-fetch-mode': 'cors' },
     { 'sec-fetch-mode': 'navigate', 'sec-purpose': 'prefetch;prerender' },
-  ])('serves translated content without changing the saved language for %j', headers => {
+  ];
+
+  it.each(backgroundRequestHeaders)('serves translated content without changing the saved language for %j', headers => {
     const response = proxy(new NextRequest('https://www.silkilinen.com/fr/journal', {
       headers: { ...headers, cookie: 'slk_locale=en' },
     }));

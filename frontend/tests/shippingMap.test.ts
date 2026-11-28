@@ -9,9 +9,12 @@ describe('truthful shipping map', () => {
     expect(destinationsFor('shipped').map(d=>d.code).sort()).toEqual(['AT','AU','CA','CH','DE','DK','FI','FR','GB','IE','IT','SE','US']);
     expect(CONFIRMED_DESTINATIONS).toHaveLength(13);
   });
-  it('offers precisely the same countries as checkout, not an invented worldwide promise', () => {
-    expect(destinationsFor('available').map(d=>d.code)).toEqual([...DELIVERY_COUNTRIES]);
-    expect(readFileSync('app/(shop)/checkout/page.tsx','utf8')).toContain('const ALLOWED_COUNTRIES = DELIVERY_COUNTRIES;');
+  it('uses the checkout availability list and preserves the original fallback coverage', () => {
+    expect(destinationsFor('available').map(d => d.code)).toEqual([...DELIVERY_COUNTRIES]);
+    expect(destinationsFor('available', [], ['NZ', 'IE']).map(d => d.code)).toEqual(['NZ', 'IE']);
+    expect(destinationsFor('available', [], [])).toEqual([]);
+    expect(readFileSync('app/(shop)/checkout/page.tsx', 'utf8')).toContain('useDeliveryCountries()');
+    expect(component).toContain('useDeliveryCountries()');
   });
   it('adds confirmed website shipment countries without duplicating or trusting unknown values', () => {
     const actual=destinationsFor('shipped',['FR','NZ','XX','<script>']);
@@ -29,9 +32,9 @@ describe('truthful shipping map', () => {
     }
   });
   it('labels possible delivery separately and does not claim live courier tracking', () => {
-    expect(component).toContain('not a claim of a past order');
+    expect(component).toContain('Locations shown on the delivery map.');
     expect(component).toContain('not a live parcel location');
-    expect(component).toContain('do not show customer addresses');
+    expect(component).toContain('Check the shipping page for service prices and estimates.');
     expect(component).toContain("mode === 'shipped'");
     expect(component).toContain('IntersectionObserver');
     expect(component).toContain('prefers-reduced-motion');

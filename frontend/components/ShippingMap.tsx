@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link';
 import { CONFIRMED_DESTINATIONS, destinationsFor, journeyPath, mapView, ORIGIN, projectLocation, type ShipmentMode } from '@/lib/shippingDestinations';
 import styles from './ShippingMap.module.css';
+import { useDeliveryCountries } from '@/lib/useFreeShipping';
+import { byDeliveryCountryName, deliveryCountryName } from '@/lib/deliveryCountries';
 
 function subscribeMotion(callback: () => void) {
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -29,15 +31,16 @@ export default function ShippingMap() {
   const [visible, setVisible] = useState(false);
   const [additional, setAdditional] = useState<string[]>([]);
   const fetched = useRef(false);
+  const { countries } = useDeliveryCountries();
   const allowMotion = useSyncExternalStore(subscribeMotion, motionAllowed, serverMotion);
-  const destinations = destinationsFor(mode, additional);
-  const destination = destinations[index % destinations.length];
-  const view = mapView(destination);
+  const destinations = destinationsFor(mode, additional, countries);
+  const destination = destinations.length ? destinations[index % destinations.length] : undefined;
+  const view = destination ? mapView(destination) : '0 0 1000 500';
   const radius = view.startsWith('30 ') ? 4 : 1.3;
   const running = allowMotion && visible && !paused && mode === 'shipped';
   const [ox, oy] = projectLocation(ORIGIN.longitude, ORIGIN.latitude);
-  const [dx, dy] = projectLocation(destination.longitude, destination.latitude);
-  const path = journeyPath(destination);
+  const [dx, dy] = destination ? projectLocation(destination.longitude, destination.latitude) : [ox, oy];
+  const path = destination ? journeyPath(destination) : '';
 
   useEffect(() => {
     const element = root.current;
@@ -94,7 +97,7 @@ export default function ShippingMap() {
         <div className={styles.atlas}>
           <div className={styles.modes} role="group" aria-label="Shipment history or delivery availability">
             <button type="button" aria-pressed={mode === 'shipped'} onClick={() => chooseMode('shipped')}>Where we’ve shipped</button>
-            <button type="button" aria-pressed={mode === 'available'} onClick={() => chooseMode('available')}>Where we deliver</button>
+            <button type="button" aria-pressed={mode === 'available'} onClick={() => chooseMode('available')}>Delivery map</button>
           </div>
           <div className={styles.mapFrame}>
             <svg ref={drawing} key={view} viewBox={view} className={styles.map} aria-hidden="true" focusable="false">
@@ -112,9 +115,11 @@ export default function ShippingMap() {
               <path d={path} className={mode === 'shipped' ? styles.route : styles.possibleRoute} vectorEffect="non-scaling-stroke" />
               <circle cx={ox} cy={oy} r={radius * 2.2} className={styles.originRing} vectorEffect="non-scaling-stroke" />
               <circle cx={ox} cy={oy} r={radius} className={styles.originDot} />
-              <circle cx={dx} cy={dy} r={radius * 2.2} className={styles.destinationRing} vectorEffect="non-scaling-stroke" />
-              <circle cx={dx} cy={dy} r={radius * .8} className={styles.originDot} />
-              {allowMotion && mode === 'shipped' && (
+              {destination && <>
+                <circle cx={dx} cy={dy} r={radius * 2.2} className={styles.destinationRing} vectorEffect="non-scaling-stroke" />
+                <circle cx={dx} cy={dy} r={radius * .8} className={styles.originDot} />
+              </>}
+              {destination && allowMotion && mode === 'shipped' && (
                 <circle key={destination.code} r={radius * .8} className={styles.parcel} data-journey-animation>
                   <animateMotion dur="7s" repeatCount="indefinite" path={path} />
                 </circle>
@@ -124,9 +129,9 @@ export default function ShippingMap() {
           </div>
           <div className={styles.selection}>
             <div className={styles.destination}>
-              <label htmlFor={`${id}-country`}>{mode === 'shipped' ? 'A destination we’ve shipped to' : 'Choose your delivery country'}</label>
-              <select id={`${id}-country`} value={destination.code}
-                onFocus={() => setSelectFocused(true)} onBlur={() => setSelectFocused(false)}
+              <label htmlFor={`${id}-country`}>{mode === 'shipped' ? 'A destination we’ve shipped to' : 'Choose a country on the map'}</label>
+              <select id={`${id}-country`} value={destination?.code || ''}
+                disabled={!destination} onFocus={() => setSelectFocused(true)} onBlur={() => setSelectFocused(false)}
                 onChange={event => setIndex(destinations.findIndex(item => item.code === event.target.value))}>
                 {destinations.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
               </select>
@@ -142,16 +147,16 @@ export default function ShippingMap() {
               </button>
             )}
           </div>
-          <p className={styles.status}>{mode === 'shipped' ? 'Past shipments, illustrated. Not live parcel tracking.' : 'Delivery availability, not previous orders.'}</p>
+          <p className={styles.status}>{mode === 'shipped' ? 'Past shipments, illustrated. Not live parcel tracking.' : 'Locations shown on the delivery map.'}</p>
         </div>
 
         <div className={styles.notes}>
           <details>
             <summary>{mode === 'shipped' ? 'Explore our destinations' : 'View all delivery destinations'}</summary>
-            <p>{destinations.map(item => item.name).join(' · ')}</p>
+            <p>{mode === 'shipped' ? destinations.map(item => item.name).join(' · ') : [...countries].sort(byDeliveryCountryName).map(deliveryCountryName).join(' · ') || 'Delivery is currently unavailable.'}</p>
             <p>{mode === 'shipped'
               ? `${CONFIRMED_DESTINATIONS.length} destinations confirmed by our founder, plus countries from website orders marked shipped or delivered. This is not a live parcel location.`
-              : 'These are the destinations available at checkout, not a claim of a past order.'} Routes do not show customer addresses or exact delivery paths.</p>
+              : 'Check the shipping page for service prices and estimates.'}</p>
           </details>
           <a href="https://silkilinen.etsy.com" target="_blank" rel="noopener noreferrer" className={styles.textLink} data-track="shipping_map_etsy">Our Etsy shop <span aria-hidden="true">↗</span><span className={styles.srOnly}> (opens in a new tab)</span></a>
         </div>

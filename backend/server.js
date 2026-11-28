@@ -257,6 +257,7 @@ app.use('/api/admin/marketing', marketingDashboardRouter);
 app.use('/api/admin/pin-studio', pinStudioRouter);
 app.use('/api/admin/customers', adminCustomersRouter);
 app.use('/api/admin/wishlist', require('./routes/adminWishlist'));
+app.use('/api/admin/emails', require('./routes/adminEmails'));
 app.use('/api/journal', journalRouter);
 app.use('/api/admin/journal', adminJournalRouter);
 app.use('/api/instagram', instagramRouter);
@@ -378,6 +379,7 @@ let coordinatorInterval = null;
 let competitorScanStartTimeout = null;
 let competitorScanInterval = null;
 let cacheRefreshInterval = null;
+let emailFollowUpInterval = null;
 
 // These crons run as in-process timers. If Railway runs more than one web
 // instance, every instance would fire every cron — doubling AI spend and racing
@@ -408,6 +410,11 @@ const server = app.listen(PORT, function() {
     }
   };
   cacheRefreshInterval = setInterval(refreshCaches, 60 * 1000);
+  emailFollowUpInterval = setInterval(() => {
+    if (mongoose.connection.readyState !== 1) return;
+    require('./services/emailFollowUps').processEmailFollowUps()
+      .catch(err => console.error('[email-follow-up] run failed:', err.code || err.name));
+  }, 60 * 1000);
 
   // Cart recovery cron — runs every hour. First run after 5 min to allow DB to settle.
   cartRecoveryStartTimeout = setTimeout(function() {
@@ -500,6 +507,7 @@ function shutdown(signal) {
   console.log(`[shutdown] received ${signal}, draining...`);
 
   if (cacheRefreshInterval) clearInterval(cacheRefreshInterval);
+  if (emailFollowUpInterval) clearInterval(emailFollowUpInterval);
   if (cartRecoveryStartTimeout) clearTimeout(cartRecoveryStartTimeout);
   if (cartRecoveryInterval) clearInterval(cartRecoveryInterval);
   if (advisorDigestStartTimeout) clearTimeout(advisorDigestStartTimeout);

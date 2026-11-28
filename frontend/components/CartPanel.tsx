@@ -119,8 +119,8 @@ export default function CartPanel({ isOpen, onClose }: Props) {
 
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const toFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
-  const freeShippingPct = Math.min(100, (subtotal / freeShippingThreshold) * 100);
+  const toFreeShipping = freeShippingThreshold === null ? 0 : Math.max(0, freeShippingThreshold - subtotal);
+  const freeShippingPct = freeShippingThreshold ? Math.min(100, (subtotal / freeShippingThreshold) * 100) : 100;
 
   if (!portal) return null;
 
@@ -242,7 +242,7 @@ export default function CartPanel({ isOpen, onClose }: Props) {
         {cart.length > 0 && (
           <div className={styles.footer}>
             {/* Free shipping progress */}
-            {toFreeShipping > 0 ? (
+            {freeShippingThreshold !== null && (toFreeShipping > 0 ? (
               <div className={styles.freeShipping}>
                 <div className={styles.freeShippingBar} role="progressbar" aria-valuenow={Math.round(freeShippingPct)} aria-valuemin={0} aria-valuemax={100}>
                   <div className={styles.freeShippingFill} style={{ width: `${freeShippingPct}%` }} />
@@ -253,7 +253,7 @@ export default function CartPanel({ isOpen, onClose }: Props) {
               </div>
             ) : (
               <p className={styles.freeShippingMet}>{copy.cart.freeShippingUnlocked}</p>
-            )}
+            ))}
 
             {/* Totals */}
             <div className={styles.totals}>

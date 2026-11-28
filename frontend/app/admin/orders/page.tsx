@@ -3,9 +3,12 @@
 import { useState, useEffect, Fragment, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ChevronDown } from 'lucide-react';
 import AdminLayout from '@/components/AdminLayout';
 import AdminErrorBanner from '@/components/AdminErrorBanner';
 import { toast } from '@/lib/adminToast';
+import { orderReference, type ShippingAddress } from '@/lib/orderDelivery';
+import OrderDeliveryAddress from './_components/OrderDeliveryAddress';
 import styles from './page.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -18,17 +21,9 @@ type OrderItem = {
   quantity: number;
 };
 
-type ShippingAddress = {
-  line1: string;
-  line2?: string;
-  city: string;
-  state?: string;
-  postalCode: string;
-  country: string;
-};
-
 type Order = {
   _id: string;
+  orderNumber?: string;
   stripeSessionId: string;
   customerName: string | null;
   customerEmail: string | null;
@@ -38,13 +33,15 @@ type Order = {
   total: number;
   shippingCost: number;
   shippingMethod: string | null;
+  shippingTracked?: boolean;
   status: string;
   trackingNumber?: string;
   createdAt: string;
 };
 
-const STATUS_OPTIONS = ['all', 'pending', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'returned', 'refunded', 'failed'];
-const VALID_STATUSES_SET = new Set(STATUS_OPTIONS.filter(s => s !== 'all'));
+const STATUS_OPTIONS = ['all', 'pending', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'returned', 'partially_refunded', 'refunded', 'failed'];
+const DISPATCH_STATUSES = 'paid,processing';
+const VALID_STATUSES_SET = new Set([...STATUS_OPTIONS, DISPATCH_STATUSES]);
 
 const STATUS_BADGE: Record<string, string> = {
   pending: styles.badgePending,
@@ -55,6 +52,7 @@ const STATUS_BADGE: Record<string, string> = {
   cancelled: styles.badgeCancelled,
   returned: styles.badgeCancelled,
   refunded: styles.badgeCancelled,
+  partially_refunded: styles.badgeCancelled,
   failed: styles.badgeFailed,
 };
 
@@ -65,15 +63,63 @@ function formatDate(iso: string) {
   });
 }
 
-function formatAddress(addr: ShippingAddress | null) {
-  if (!addr) return '—';
-  return [addr.city, addr.country].filter(Boolean).join(', ');
+function OrderPreview({ order, id }: { order: Order; id: string }) {
+  const reference = orderReference(order);
+  const tracking = order.trackingNumber || (order.shippingTracked === false ? 'Untracked service' : 'No tracking number');
+
+  return (
+    <div id={id}>
+      <div className={styles.detailMeta}>
+        <div className={styles.metaBlock}>
+          <h4>Delivery address</h4>
+          <OrderDeliveryAddress address={order.shippingAddress} customerName={order.customerName} reference={reference} />
+        </div>
+        <div className={styles.metaBlock}>
+          <h4>Delivery service</h4>
+          <p>{order.shippingMethod || 'Service not recorded'}</p>
+          <p>{tracking}</p>
+        </div>
+        <div className={styles.metaBlock}>
+          <h4>Buyer</h4>
+          <p>{order.customerName || '—'}</p>
+          <p>{order.customerEmail || '—'}</p>
+          {order.customerPhone && <p>{order.customerPhone}</p>}
+        </div>
+      </div>
+      <div className={styles.itemsScroll}>
+        <table className={styles.itemsTable} aria-label={'Items in order ' + reference}>
+          <thead><tr><th>Product</th><th>Colour</th><th>Size</th><th>Qty</th><th>Unit price</th><th>Line total</th></tr></thead>
+          <tbody>{order.items.map((item, i) => (
+            <tr key={i}>
+              <td>{item.name}</td><td>{item.colour || '—'}</td><td>{item.size || '—'}</td><td>{item.quantity}</td>
+              <td>€{Number(item.price).toFixed(2)}</td><td>€{(item.price * item.quantity).toFixed(2)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <div className={styles.detailFooter}>
+        {order.stripeSessionId && <span className={styles.sessionId}>{order.stripeSessionId}</span>}
+        <Link href={'/admin/orders/' + order._id} className={styles.viewLink}>View full order →</Link>
+      </div>
+    </div>
+  );
 }
 
-function formatFullAddress(addr: ShippingAddress | null) {
-  if (!addr) return '—';
-  return [addr.line1, addr.line2, addr.city, addr.state, addr.postalCode, addr.country]
-    .filter(Boolean).join(', ');
+function PreviewToggle({ expanded, id, reference, onToggle }: {
+  expanded: boolean; id: string; reference: string; onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={styles.previewToggle}
+      aria-label={(expanded ? 'Hide' : 'Show') + ' preview for order ' + reference}
+      aria-expanded={expanded}
+      aria-controls={expanded ? id : undefined}
+      onClick={event => { event.stopPropagation(); onToggle(); }}
+    >
+      <ChevronDown size={15} aria-hidden="true" />
+    </button>
+  );
 }
 
 export default function AdminOrdersPage() {
@@ -118,7 +164,7 @@ export default function AdminOrdersPage() {
     })();
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     const params = new URLSearchParams();
     if (statusFilter !== 'all') params.set('status', statusFilter);
@@ -130,25 +176,30 @@ export default function AdminOrdersPage() {
 
     setLoadError('');
     try {
-      const res = await fetch(`${API}/api/orders?${params}`, { credentials: 'include' });
+      const res = await fetch(`${API}/api/orders?${params}`, { credentials: 'include', signal });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setOrders(Array.isArray(data.orders) ? data.orders : []);
       setTotal(data.total ?? 0);
       setPages(data.pages ?? 1);
     } catch (err) {
+      if (signal?.aborted) return;
       console.error('[orders] load failed:', err);
       setLoadError('Could not load orders. Check your connection and try again.');
       setOrders([]);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [statusFilter, search, from, to, page]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
 
   function applySearch() {
-    setSearch(searchInput);
+    setSearch(searchInput.trim());
     setPage(1);
   }
 
@@ -184,17 +235,26 @@ export default function AdminOrdersPage() {
       <div className={styles.chipRow}>
         <button
           className={`${styles.chip} ${statusFilter === 'all' ? styles.chipActive : ''}`}
+          aria-pressed={statusFilter === 'all'}
           onClick={() => { setStatusFilter('all'); setPage(1); }}
         >
           All ({countsTotal})
+        </button>
+        <button
+          className={styles.chip + (statusFilter === DISPATCH_STATUSES ? ' ' + styles.chipActive : '')}
+          aria-pressed={statusFilter === DISPATCH_STATUSES}
+          onClick={() => { setStatusFilter(DISPATCH_STATUSES); setPage(1); }}
+        >
+          To dispatch ({(statusCounts.paid || 0) + (statusCounts.processing || 0)})
         </button>
         {STATUS_OPTIONS.filter(s => s !== 'all' && (statusCounts[s] ?? 0) > 0).map(s => (
           <button
             key={s}
             className={`${styles.chip} ${statusFilter === s ? styles.chipActive : ''}`}
+            aria-pressed={statusFilter === s}
             onClick={() => { setStatusFilter(s); setPage(1); }}
           >
-            {s.charAt(0).toUpperCase() + s.slice(1)} ({statusCounts[s]})
+            {s.charAt(0).toUpperCase() + s.slice(1).replaceAll('_', ' ')} ({statusCounts[s]})
           </button>
         ))}
       </div>
@@ -204,8 +264,9 @@ export default function AdminOrdersPage() {
         <div className={styles.searchWrap}>
           <input
             className={styles.filterInput}
-            type="text"
-            placeholder="Search name or email…"
+            type="search"
+            aria-label="Search orders"
+            placeholder="Order #, name or email…"
             value={searchInput}
             onChange={e => setSearchInput(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && applySearch()}
@@ -217,6 +278,7 @@ export default function AdminOrdersPage() {
           <input
             className={styles.filterInput}
             type="date"
+            aria-label="Orders from date"
             value={from}
             onChange={e => { setFrom(e.target.value); setPage(1); }}
           />
@@ -224,6 +286,7 @@ export default function AdminOrdersPage() {
           <input
             className={styles.filterInput}
             type="date"
+            aria-label="Orders to date"
             value={to}
             onChange={e => { setTo(e.target.value); setPage(1); }}
           />
@@ -234,7 +297,7 @@ export default function AdminOrdersPage() {
         )}
       </div>
 
-      <AdminErrorBanner error={loadError} onRetry={load} />
+      <AdminErrorBanner error={loadError} onRetry={() => void load()} />
 
       {loading ? (
         <p className={styles.loading}>Loading…</p>
@@ -249,7 +312,7 @@ export default function AdminOrdersPage() {
         </div>
       ) : (
         <>
-          {(statusFilter === 'paid' || statusFilter === 'processing') && total > 0 && (
+          {(statusFilter === DISPATCH_STATUSES || statusFilter === 'paid' || statusFilter === 'processing') && total > 0 && (
             <div className={styles.fulfilBanner}>
               {total} {total === 1 ? 'order' : 'orders'} waiting to ship
             </div>
@@ -258,118 +321,44 @@ export default function AdminOrdersPage() {
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <colgroup>
-                <col style={{ width: '150px' }} />
-                <col style={{ width: 'auto' }} />
-                <col style={{ width: '150px' }} />
-                <col style={{ width: '70px' }} />
-                <col style={{ width: '90px' }} />
-                <col style={{ width: '110px' }} />
-                <col style={{ width: '40px' }} />
+                <col className={styles.orderCol} />
+                <col />
+                <col className={styles.deliveryCol} />
+                <col className={styles.quantityCol} />
+                <col className={styles.totalCol} />
+                <col className={styles.statusCol} />
+                <col className={styles.previewCol} />
               </colgroup>
               <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Customer</th>
-                  <th>Ship to</th>
-                  <th>Items</th>
-                  <th>Total</th>
-                  <th>Status</th>
-                  <th></th>
-                </tr>
+                <tr><th>Order</th><th>Buyer</th><th>Delivery to</th><th>Items</th><th>Total</th><th>Status</th><td /></tr>
               </thead>
               <tbody>
                 {orders.map(order => {
+                  const href = '/admin/orders/' + order._id;
+                  const reference = orderReference(order);
+                  const previewId = 'order-preview-desktop-' + order._id;
                   const expanded = expandedId === order._id;
                   const badgeClass = STATUS_BADGE[order.status] || styles.badgePending;
-
                   return (
                     <Fragment key={order._id}>
-                      <tr
-                        className={`${styles.summaryRow} ${expanded ? styles.summaryRowOpen : ''}`}
-                        onClick={() => router.push(`/admin/orders/${order._id}`)}
-                      >
-                        <td className={styles.dateCell}>{formatDate(order.createdAt)}</td>
+                      <tr className={styles.summaryRow + (expanded ? ' ' + styles.summaryRowOpen : '')} onClick={() => router.push(href)}>
+                        <td>
+                          <Link className={styles.orderRef} href={href} onClick={event => event.stopPropagation()}>#{reference}</Link>
+                          <span className={styles.dateCell}>{formatDate(order.createdAt)}</span>
+                        </td>
                         <td>
                           <span className={styles.customerName}>{order.customerName || '—'}</span>
                           <span className={styles.customerEmail}>{order.customerEmail || '—'}</span>
                         </td>
-                        <td>{formatAddress(order.shippingAddress)}</td>
-                        <td>{order.items.length} {order.items.length === 1 ? 'item' : 'items'}</td>
+                        <td><OrderDeliveryAddress compact address={order.shippingAddress} customerName={order.customerName} reference={reference} /></td>
+                        <td>{order.items.reduce((sum, item) => sum + item.quantity, 0)}</td>
                         <td>€{(order.total ?? 0).toFixed(2)}</td>
-                        <td>
-                          <span className={`${styles.badge} ${badgeClass}`}>{order.status}</span>
-                        </td>
-                        <td
-                          className={styles.chevronCell}
-                          onClick={e => { e.stopPropagation(); toggle(order._id); }}
-                        >
-                          <svg
-                            className={`${styles.chevron} ${expanded ? styles.chevronOpen : ''}`}
-                            width="14" height="14" viewBox="0 0 24 24"
-                            fill="none" stroke="currentColor" strokeWidth="2"
-                            strokeLinecap="round" strokeLinejoin="round"
-                          >
-                            <polyline points="6 9 12 15 18 9" />
-                          </svg>
-                        </td>
+                        <td><span className={styles.badge + ' ' + badgeClass}>{order.status.replaceAll('_', ' ')}</span></td>
+                        <td className={styles.chevronCell}><PreviewToggle expanded={expanded} id={previewId} reference={reference} onToggle={() => toggle(order._id)} /></td>
                       </tr>
-
-                      {expanded && (
-                        <tr className={styles.detailRow}>
-                          <td colSpan={7}>
-                            <div className={styles.detail}>
-                              <div className={styles.detailMeta}>
-                                <div className={styles.metaBlock}>
-                                  <h4>Customer</h4>
-                                  <p>{order.customerName || '—'}</p>
-                                  <p>{order.customerEmail || '—'}</p>
-                                  {order.customerPhone && <p>{order.customerPhone}</p>}
-                                </div>
-                                <div className={styles.metaBlock}>
-                                  <h4>Shipping address</h4>
-                                  <p>{formatFullAddress(order.shippingAddress)}</p>
-                                </div>
-                                <div className={styles.metaBlock}>
-                                  <h4>Order</h4>
-                                  <p>Total — €{(order.total ?? 0).toFixed(2)}</p>
-                                  <p className={styles.sessionId}>{order.stripeSessionId}</p>
-                                </div>
-                              </div>
-
-                              <table className={styles.itemsTable}>
-                                <thead>
-                                  <tr>
-                                    <th>Product</th>
-                                    <th>Colour</th>
-                                    <th>Size</th>
-                                    <th>Qty</th>
-                                    <th>Unit price</th>
-                                    <th>Line total</th>
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {order.items.map((item, i) => (
-                                    <tr key={i}>
-                                      <td>{item.name}</td>
-                                      <td>{item.colour || '—'}</td>
-                                      <td>{item.size || '—'}</td>
-                                      <td>{item.quantity}</td>
-                                      <td>€{Number(item.price).toFixed(2)}</td>
-                                      <td>€{(item.price * item.quantity).toFixed(2)}</td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-
-                              <div className={styles.detailFooter}>
-                                <Link href={`/admin/orders/${order._id}`} className={styles.viewLink}>
-                                  View full order →
-                                </Link>
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
+                      {expanded && <tr className={styles.detailRow}><td colSpan={7}>
+                        <div className={styles.detail}><OrderPreview order={order} id={previewId} /></div>
+                      </td></tr>}
                     </Fragment>
                   );
                 })}
@@ -377,94 +366,34 @@ export default function AdminOrdersPage() {
             </table>
           </div>
 
-          {/* Mobile card list */}
           <div className={styles.cardList}>
             {orders.map(order => {
+              const href = '/admin/orders/' + order._id;
+              const reference = orderReference(order);
+              const previewId = 'order-preview-mobile-' + order._id;
               const expanded = expandedId === order._id;
               const badgeClass = STATUS_BADGE[order.status] || styles.badgePending;
+              const quantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
               return (
-                <div
-                  key={order._id}
-                  className={`${styles.orderCard} ${expanded ? styles.orderCardOpen : ''}`}
-                  onClick={() => router.push(`/admin/orders/${order._id}`)}
-                >
+                <article key={order._id} className={styles.orderCard + (expanded ? ' ' + styles.orderCardOpen : '')} onClick={() => router.push(href)}>
                   <div className={styles.cardRow1}>
-                    <div className={styles.cardBadgeDate}>
-                      <span className={`${styles.badge} ${badgeClass}`}>{order.status}</span>
-                      <span className={styles.cardDate}>{formatDate(order.createdAt)}</span>
-                    </div>
-                    <div
-                      className={styles.cardTotalChevron}
-                      onClick={e => { e.stopPropagation(); toggle(order._id); }}
-                    >
-                      <span className={styles.cardTotal}>€{(order.total ?? 0).toFixed(2)}</span>
-                      <svg
-                        className={`${styles.cardChevron} ${expanded ? styles.cardChevronOpen : ''}`}
-                        width="14" height="14" viewBox="0 0 24 24"
-                        fill="none" stroke="currentColor" strokeWidth="2"
-                        strokeLinecap="round" strokeLinejoin="round"
-                      >
-                        <polyline points="6 9 12 15 18 9" />
-                      </svg>
+                    <Link className={styles.orderRef} href={href} onClick={event => event.stopPropagation()}>#{reference}</Link>
+                    <div className={styles.cardTotalChevron}>
+                      <strong className={styles.cardTotal}>€{(order.total ?? 0).toFixed(2)}</strong>
+                      <PreviewToggle expanded={expanded} id={previewId} reference={reference} onToggle={() => toggle(order._id)} />
                     </div>
                   </div>
-                  <div className={styles.cardName}>{order.customerName || '—'}</div>
-                  <div className={styles.cardEmail}>{order.customerEmail || '—'}</div>
-                  <div className={styles.cardMeta}>
-                    {formatAddress(order.shippingAddress)} · {order.items.length} {order.items.length === 1 ? 'item' : 'items'}
+                  <div className={styles.cardBadgeDate}>
+                    <span className={styles.badge + ' ' + badgeClass}>{order.status.replaceAll('_', ' ')}</span>
+                    <span className={styles.cardDate}>{formatDate(order.createdAt)} · {quantity} {quantity === 1 ? 'item' : 'items'}</span>
                   </div>
-
-                  {expanded && (
-                    <div className={styles.cardDetailInner} onClick={e => e.stopPropagation()}>
-                      <div className={styles.detailMeta}>
-                        <div className={styles.metaBlock}>
-                          <h4>Customer</h4>
-                          <p>{order.customerName || '—'}</p>
-                          <p>{order.customerEmail || '—'}</p>
-                          {order.customerPhone && <p>{order.customerPhone}</p>}
-                        </div>
-                        <div className={styles.metaBlock}>
-                          <h4>Shipping address</h4>
-                          <p>{formatFullAddress(order.shippingAddress)}</p>
-                        </div>
-                        <div className={styles.metaBlock}>
-                          <h4>Order</h4>
-                          <p>Total — €{(order.total ?? 0).toFixed(2)}</p>
-                          <p className={styles.sessionId}>{order.stripeSessionId}</p>
-                        </div>
-                      </div>
-                      <table className={styles.itemsTable}>
-                        <thead>
-                          <tr>
-                            <th>Product</th>
-                            <th>Colour</th>
-                            <th>Size</th>
-                            <th>Qty</th>
-                            <th>Unit price</th>
-                            <th>Line total</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {order.items.map((item, i) => (
-                            <tr key={i}>
-                              <td>{item.name}</td>
-                              <td>{item.colour || '—'}</td>
-                              <td>{item.size || '—'}</td>
-                              <td>{item.quantity}</td>
-                              <td>€{Number(item.price).toFixed(2)}</td>
-                              <td>€{(item.price * item.quantity).toFixed(2)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      <div className={styles.detailFooter}>
-                        <Link href={`/admin/orders/${order._id}`} className={styles.viewLink}>
-                          View full order →
-                        </Link>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                  {!expanded && <div className={styles.cardDelivery}>
+                    <OrderDeliveryAddress compact address={order.shippingAddress} customerName={order.customerName} reference={reference} />
+                  </div>}
+                  {expanded && <div className={styles.cardDetailInner} onClick={event => event.stopPropagation()}>
+                    <OrderPreview order={order} id={previewId} />
+                  </div>}
+                </article>
               );
             })}
           </div>
