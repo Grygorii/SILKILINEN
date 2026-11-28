@@ -9,9 +9,9 @@ import { useCart } from '@/context/CartContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import ProductImage from './products/ProductImage';
 import Button from './ui/Button';
-import UKShipBadge from './UKShipBadge';
+import BasketDelivery from './BasketDelivery';
+import EmailBasketForm from './EmailBasketForm';
 import styles from './CartPanel.module.css';
-import { useFreeShippingThreshold } from '@/lib/useFreeShipping';
 import { localeFromPathname, localeHref } from '@/lib/i18n';
 import { getDictionary } from '@/lib/dictionaries';
 
@@ -31,7 +31,6 @@ export default function CartPanel({ isOpen, onClose }: Props) {
   const copy = getDictionary(locale);
   const { cart, removeFromCart, updateQuantity } = useCart();
   const { format } = useCurrency();
-  const freeShippingThreshold = useFreeShippingThreshold();
   const portal = useSyncExternalStore(subscribeToPortal, getPortal, getServerPortal);
   const panelRef = useRef<HTMLDivElement>(null);
   // Focus behaviour for the aria-modal below. This file and SideMenu each
@@ -118,9 +117,6 @@ export default function CartPanel({ isOpen, onClose }: Props) {
   }, [isOpen, onClose]);
 
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const toFreeShipping = freeShippingThreshold === null ? 0 : Math.max(0, freeShippingThreshold - subtotal);
-  const freeShippingPct = freeShippingThreshold ? Math.min(100, (subtotal / freeShippingThreshold) * 100) : 100;
 
   if (!portal) return null;
 
@@ -241,45 +237,12 @@ export default function CartPanel({ isOpen, onClose }: Props) {
         {/* ── Sticky footer ── */}
         {cart.length > 0 && (
           <div className={styles.footer}>
-            {/* Free shipping progress */}
-            {freeShippingThreshold !== null && (toFreeShipping > 0 ? (
-              <div className={styles.freeShipping}>
-                <div className={styles.freeShippingBar} role="progressbar" aria-valuenow={Math.round(freeShippingPct)} aria-valuemin={0} aria-valuemax={100}>
-                  <div className={styles.freeShippingFill} style={{ width: `${freeShippingPct}%` }} />
-                </div>
-                <p className={styles.freeShippingText}>
-                  {format(toFreeShipping)} {copy.cart.moreForFreeShipping}
-                </p>
-              </div>
-            ) : (
-              <p className={styles.freeShippingMet}>{copy.cart.freeShippingUnlocked}</p>
-            ))}
-
-            {/* Totals */}
-            <div className={styles.totals}>
-              <div className={styles.totalRow}>
-                <span>{copy.cart.subtotal}</span>
-                <span>{format(subtotal)}</span>
-              </div>
-              <div className={styles.totalRow}>
-                <span>{copy.cart.shipping}</span>
-                <span className={styles.shippingNote}>{copy.cart.calculatedAtCheckout}</span>
-              </div>
-              <div className={styles.totalRowFinal}>
-                <span>{copy.cart.total}</span>
-                <span>{format(subtotal)}</span>
-              </div>
-            </div>
-
-            {/* "Shipping — calculated at checkout" is the line a UK shopper
-                reads as "and customs on top of that". The reassurance existed
-                on the product page and at checkout, and not at the one moment
-                between them where an unpriced shipping row is staring back. */}
-            <div className={styles.ukBadgeRow}><UKShipBadge /></div>
-
+            <BasketDelivery locale={locale} active={isOpen} />
             <Button onClick={() => { onClose(); router.push(localeHref(locale, '/checkout')); }}>
               {copy.cart.checkout.toUpperCase()}
             </Button>
+
+            {isOpen && <EmailBasketForm locale={locale} />}
 
             <p className={styles.trust}>
               <Lock size={11} strokeWidth={1.5} aria-hidden="true" />

@@ -41,7 +41,7 @@ export function useDeliveryPolicy() {
 
 export function useDeliveryCountries() {
   const { policy, ready } = useDeliveryPolicy();
-  return { countries: policy ? policy.destinations.map(entry => entry.country) : DELIVERY_COUNTRIES, ready };
+  return { countries: policy ? policy.destinations.map(entry => entry.country) : DELIVERY_COUNTRIES, policy, ready };
 }
 
 export function useFreeShippingThreshold(country?: string | null): number | null {

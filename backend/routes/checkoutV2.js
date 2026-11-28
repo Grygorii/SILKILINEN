@@ -218,19 +218,8 @@ function shownShipping(shipping, toCur) {
   return { ...shipping, cost: toCur(shipping.cost) };
 }
 
-async function priceOrder(body) {
-    const { sessionId, shippingCountry, shippingMethodId, discountCode: incomingCode, email } = body;
-    let cart = null;
-    let sourceItems = body.items; // direct items path
-
-    if (sessionId) {
-      cart = await Cart.findOne({ sessionId });
-      if (cart && cart.items.length > 0) {
-        sourceItems = cart.items;
-      }
-    }
-
-    if (!sourceItems || sourceItems.length === 0) {
+async function validateBasketItems(sourceItems) {
+    if (!Array.isArray(sourceItems) || sourceItems.length === 0) {
       return { status: 400, error: { error: 'Cart is empty' } };
     }
 
@@ -296,6 +285,7 @@ async function priceOrder(body) {
           includedProducts: children.map(c => ({ productId: c._id, name: c.name, quantity: 1 })),
           name: bundle.name,
           price: pricing.bundlePrice, // authoritative bundle price from DB
+          image: bundle.heroImage?.url,
           colour: '',
           size: '',
           quantity,
@@ -308,7 +298,7 @@ async function priceOrder(body) {
         }).lean();
         if (!product) {
           return { status: 400, error: {
-            error: `"${item.name}" is no longer available`,
+            error: `"${item.name || 'Product'}" is no longer available`,
             unavailable: { productId: String(item.productId || item._id || ''), name: item.name, colour: item.colour || '', size: item.size || '' },
           } };
         }
@@ -325,6 +315,7 @@ async function priceOrder(body) {
           bundleId: null,
           name: product.name,
           price: product.price, // authoritative price from DB
+          image: product.image || product.images?.[0]?.url,
           colour: item.colour || '',
           size: item.size || '',
           quantity,
@@ -337,6 +328,24 @@ async function priceOrder(body) {
     }
     collectionDiscountAmount = Math.round(collectionDiscountAmount * 100) / 100;
 
+    return { validatedItems, collectionDiscountAmount };
+}
+
+async function priceOrder(body) {
+    const { sessionId, shippingCountry, shippingMethodId, discountCode: incomingCode, email } = body;
+    let cart = null;
+    let sourceItems = body.items; // direct items path
+
+    if (sessionId) {
+      cart = await Cart.findOne({ sessionId });
+      if (cart && cart.items.length > 0) {
+        sourceItems = cart.items;
+      }
+    }
+
+    const validated = await validateBasketItems(sourceItems);
+    if (validated.error) return validated;
+    const { validatedItems, collectionDiscountAmount } = validated;
     const subtotal = validatedItems.reduce((s, i) => s + i.price * i.quantity, 0);
     const country = countryCode(shippingCountry || cart?.shippingCountry || 'IE');
 
@@ -384,7 +393,7 @@ async function priceOrder(body) {
   return {
     validatedItems, subtotal, country, cart, sessionId,
     discountCode, discountAmount, discountError, collectionDiscountAmount,
-    shipping, shippingOptions: getDeliveryOptions(country, discountedSubtotal), tax, total, dispCurrency, fxRate, toCur,
+    shipping, shippingOptions: getDeliveryOptions(country, discountedSubtotal), discountedSubtotal, tax, total, dispCurrency, fxRate, toCur,
   };
 }
 
@@ -401,6 +410,8 @@ function orderSummaryOf(p) {
     shipping: shownShipping(p.shipping, toCur),
     shippingOptions: p.shippingOptions.map(option => shownShipping(option, toCur)),
     shippingCountry: p.country,
+    freeDeliveryRemaining: p.shipping.freeThreshold === null ? null : toCur(Math.max(0, p.shipping.freeThreshold - p.discountedSubtotal)),
+    freeDeliveryThreshold: p.shipping.freeThreshold === null ? null : toCur(p.shipping.freeThreshold),
     tax: toCur(p.tax),
     total: toCur(p.total),
     currency: p.dispCurrency,
@@ -412,7 +423,15 @@ function orderSummaryOf(p) {
 // The checkout page calls this on load so the customer sees real, validated
 // totals immediately. Creating a PaymentIntent here instead is what filled
 // Stripe with "Incomplete" records for everyone who merely opened the page.
-checkoutRouter.post('/quote', checkoutRateLimit, async (req, res) => {
+const quoteRateLimit = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  max: 60,
+  message: { error: 'Too many delivery estimates. Please wait a few minutes.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV !== 'production',
+});
+checkoutRouter.post('/quote', quoteRateLimit, async (req, res) => {
   try {
     const priced = await priceOrder(req.body);
     if (priced.error) return res.status(priced.status).json(priced.error);
@@ -981,4 +1000,4 @@ webhookRouter.post('/', express.raw({ type: 'application/json' }), async (req, r
 // bestCollectionDiscount is exported for tests only: it decides which sale a
 // product gets, which is money, and it was previously unreachable from a test
 // because it did its own database call.
-module.exports = { checkoutRouter, webhookRouter, bestCollectionDiscount, parseQuantity, packItems, unpackItems };
+module.exports = { checkoutRouter, webhookRouter, bestCollectionDiscount, parseQuantity, packItems, unpackItems, validateBasketItems };

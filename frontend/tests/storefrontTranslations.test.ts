@@ -29,14 +29,16 @@ describe('storefront translations', () => {
     const sticky = read('components/StickyBuyBar.tsx');
     const quickAdd = read('components/QuickAddSheet.tsx');
     const cart = read('components/CartPanel.tsx');
+    const basketDelivery = read('components/BasketDelivery.tsx');
     const checkout = read('app/(shop)/checkout/page.tsx');
 
     expect(sticky).toContain('const copy = getDictionary(locale);');
     expect(sticky).toContain('label = copy.product.add;');
     expect(quickAdd).toContain('const copy = getDictionary(locale);');
     expect(quickAdd).toContain('copy.product.quantity');
-    expect(cart).toContain('copy.cart.calculatedAtCheckout');
-    expect(cart).toContain('copy.cart.moreForFreeShipping');
+    expect(cart).toContain('<BasketDelivery locale={locale}');
+    expect(basketDelivery).toContain('copy.cart.moreForFreeShipping');
+    expect(basketDelivery).toContain('basketCopy[locale]');
     expect(checkout).toContain('copy.continuePayment.toUpperCase()');
     expect(checkout).toContain("localeHref(locale, '/success')");
   });

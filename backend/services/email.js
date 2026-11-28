@@ -622,6 +622,29 @@ ${itemRows}
   };
 }
 
+const basketEmailCopy = {
+  en: { subject: 'Your saved SILKILINEN basket', action: 'Open my basket', intro: 'Your basket is ready to open for 7 days. Prices and availability are checked when you return.' },
+  de: { subject: 'Ihr gespeicherter SILKILINEN-Warenkorb', action: 'Warenkorb öffnen', intro: 'Ihr Warenkorb ist 7 Tage lang verfügbar. Preise und Verfügbarkeit werden bei Ihrer Rückkehr geprüft.' },
+  fr: { subject: 'Votre panier SILKILINEN sauvegardé', action: 'Ouvrir mon panier', intro: 'Votre panier est disponible pendant 7 jours. Les prix et la disponibilité sont vérifiés à votre retour.' },
+  it: { subject: 'Il tuo carrello SILKILINEN salvato', action: 'Apri il mio carrello', intro: 'Il tuo carrello è disponibile per 7 giorni. Prezzi e disponibilità vengono verificati al tuo ritorno.' },
+  es: { subject: 'Tu cesta SILKILINEN guardada', action: 'Abrir mi cesta', intro: 'Tu cesta está disponible durante 7 días. Comprobaremos los precios y la disponibilidad cuando vuelvas.' },
+};
+
+function buildSavedBasket({ email, link, locale = 'en' }) {
+  const { subject, action, intro } = basketEmailCopy[locale] || basketEmailCopy.en;
+  return {
+    to: email, subject,
+    text: intro + '\n\n' + action + ': ' + link,
+    html: `<!DOCTYPE html><html lang="${esc(locale)}"><head><meta charset="utf-8"></head><body style="background:#f0ede8;font-family:Arial,sans-serif;padding:28px 16px;color:#2a2218">
+<div style="max-width:500px;margin:auto;padding:32px;background:#faf8f4">
+<p style="font-family:Georgia,serif;letter-spacing:3px">SILKILINEN</p>
+<h1 style="font:26px Georgia,serif">${esc(subject)}</h1>
+<p style="line-height:1.6">${esc(intro)}</p>
+<p><a href="${esc(link)}" style="display:inline-block;padding:12px 20px;background:#1a1916;color:#fff;text-decoration:none">${esc(action)}</a></p>
+</div></body></html>`,
+  };
+}
+
 // The buyer chooses whether to confirm receipt, leave a review or ask for help.
 function buildReviewRequest({ order, confirmUrl, reviewUrl }) {
   const id = shortId(order._id);
@@ -855,6 +878,7 @@ function getBuiltInPreview(key, { shopping = false } = {}) {
     'order-cancelled': () => buildCancelledEmail(order),
     'newsletter-welcome': () => buildNewsletterWelcome({ email, code: 'SILK-EXAMPLE' }),
     'drop-a-hint': () => buildDropAHint({ recipientName: 'Aoife', recipientEmail: email, senderName: 'Maeve', message: 'I thought of you when I saw this.', productName: product.name, productUrl: 'https://example.com/product', price: 48 }),
+    'basket-saved': () => buildSavedBasket({ email, link: 'https://example.com/restore-basket#sample' }),
     'cart-recovery-1': () => buildCartRecoveryEmail(order, 1),
     'cart-recovery-2': () => buildCartRecoveryEmail(order, 2),
     'cart-recovery-3': () => buildCartRecoveryEmail(order, 3),
@@ -891,6 +915,9 @@ async function sendContactMessage(input) { return Boolean(await submitBuiltIn('c
 async function sendDropAHint(input) { return Boolean(await submitBuiltIn('drop-a-hint', buildDropAHint(input))); }
 async function sendAdvisorDigest(input) { return Boolean(await submitBuiltIn('advisor-digest', buildAdvisorDigest(input))); }
 async function sendBackInStock(input) { return Boolean(await submitBuiltIn('back-in-stock', buildBackInStock(input))); }
+async function sendSavedBasket(input) {
+  return Boolean(await submitBuiltIn('basket-saved', buildSavedBasket(input), { idempotencyKey: 'saved-basket/' + input.basketId }));
+}
 async function sendCartRecoveryEmail(cart, seq) {
   const step = [1, 2, 3].includes(seq) ? seq : 1;
   return Boolean(await submitBuiltIn('cart-recovery-' + step, buildCartRecoveryEmail(cart, step)));
@@ -905,6 +932,6 @@ async function sendBackupFailure(err, recipient) {
 module.exports = {
   buildCustomEmail, buildSilkCare, getBuiltInPreview, sendBackupFailure, sendBackInStock, sendOrderConfirmation,
   sendAdminOrderNotification, sendMagicLink, sendWelcome, sendNewsletterWelcome, sendProcessingEmail,
-  sendShippedEmail, sendCancelledEmail, sendDropAHint, sendCartRecoveryEmail, sendWinbackReminder,
+  sendShippedEmail, sendCancelledEmail, sendDropAHint, sendCartRecoveryEmail, sendSavedBasket, sendWinbackReminder,
   sendWishlistReminder, sendContactMessage, sendReviewRequest, sendAdvisorDigest,
 };

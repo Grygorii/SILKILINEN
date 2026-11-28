@@ -306,6 +306,7 @@ into several files, then drifting. Each fix is the same shape: one owner + a gua
   `models/StockNotification` + `routes/stockNotify.js` + `services/stockNotify.js`
   (hourly sweep, claims the row BEFORE sending). Checkout email persists on BLUR, not at
   submit, or cart recovery can only reach people who already paid.
+- **Basket delivery and saved links:** The basket uses the same `/api/v2/checkout/quote` as checkout and carries the selected destination and service forward. The separate shopper-requested saved-basket email uses a hashed bearer token and a seven-day snapshot of validated product or bundle choices. Restoring requires the shopper to confirm and checkout revalidates prices and stock. The email is tracked and pausable in Emails admin.
 - **Wishlist intelligence:** `Customer.wishlist` remains the shopper-facing source of
   truth. Guest saves are browser-local and anonymous; only a signed-in account save creates
   a dated `WishlistInterest` lifecycle row. Storefront account wishlist writes carry the

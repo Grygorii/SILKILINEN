@@ -10,6 +10,7 @@ const catalog = {
   'magic-link': { name: 'Account sign-in link', process: 'Customer account', timing: 'When a sign-in link is requested', order: 10, pauseImpact: 'Customers using an email sign-in link will be unable to sign in while this email is paused.' },
   'account-welcome': { name: 'Account welcome', process: 'Customer account', timing: 'When an account is first created', order: 20 },
   'newsletter-welcome': { name: 'Newsletter welcome', process: 'Newsletter', timing: 'New subscription', order: 10 },
+  'basket-saved': { name: 'Saved basket link', process: 'Basket', timing: 'When a shopper requests a copy of their basket', order: 10 },
   'cart-recovery-1': { name: 'First cart reminder', process: 'Abandoned cart', timing: '4 hours after cart activity', order: 10 },
   'cart-recovery-2': { name: 'Second cart reminder', process: 'Abandoned cart', timing: '24 hours after cart activity', order: 20 },
   'cart-recovery-3': { name: 'Final cart reminder', process: 'Abandoned cart', timing: '72 hours after cart activity', order: 30 },

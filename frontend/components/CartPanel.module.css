@@ -288,10 +288,13 @@
   width: 220px;
 }
 
-/* ─── Footer — sticky, never scrolls ──────────────────────────────────────── */
+/* ─── Footer ──────────────────────────────────────────────────────────────── */
 
 .footer {
   flex-shrink: 0;
+  max-height: 72dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 16px 24px 24px;
   border-top: 1px solid var(--border);
   background: var(--warm-white);
@@ -347,12 +350,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.shippingNote {
-  font-size: 11px;
-  color: var(--muted);
-  font-style: italic;
-}
-
 /* Final total — prominent */
 .totalRowFinal {
   display: flex;
@@ -372,6 +369,78 @@
 .footer > button {
   margin-bottom: var(--s-3, 12px);
 }
+
+.deliveryControls {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.deliveryControls label {
+  flex: 1;
+  min-width: 0;
+}
+
+.deliveryControls label span,
+.emailBasket label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.deliveryControls select,
+.emailFields input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--color-line-control);
+  border-radius: var(--radius-control);
+  padding: 7px 9px;
+  background: var(--warm-white);
+  color: var(--dark);
+  font-size: 16px;
+}
+
+.basketStatus {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.basketStatus:empty { display: none; }
+
+.basketStatus button {
+  display: inline-block;
+  padding: 0 5px;
+  color: var(--dark);
+  text-decoration: underline;
+}
+
+.emailBasket {
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.emailBasket summary {
+  min-height: 44px;
+  cursor: pointer;
+  padding: 12px 0;
+  text-align: center;
+  text-decoration: underline;
+  list-style: none;
+}
+
+.emailBasket summary::-webkit-details-marker { display: none; }
+.emailFields { display: flex; gap: 8px; margin-bottom: 8px; }
+.emailFields input { flex: 1; min-width: 0; }
+.emailFields button {
+  min-height: 44px;
+  padding: 6px 12px;
+  background: var(--dark);
+  color: var(--warm-white);
+}
+.emailFields button:disabled { opacity: 0.6; }
 
 /* Trust line */
 .trust {

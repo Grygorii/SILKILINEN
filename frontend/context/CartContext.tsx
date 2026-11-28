@@ -13,7 +13,7 @@ type IncludedProduct = {
   quantity: number;
 };
 
-type CartItem = {
+export type CartItem = {
   productId?: string;
   bundleId?: string;
   includedProducts?: IncludedProduct[];
@@ -26,8 +26,15 @@ type CartItem = {
   image?: string;
 };
 
+export type BasketDeliveryPreference = { country: string; methodId: string };
+const EMPTY_DELIVERY: BasketDeliveryPreference = { country: '', methodId: '' };
+
 type CartContextType = {
   cart: CartItem[];
+  hydrated: boolean;
+  deliveryPreference: BasketDeliveryPreference;
+  setDeliveryPreference: (preference: BasketDeliveryPreference) => void;
+  restoreCart: (items: CartItem[], delivery: BasketDeliveryPreference) => void;
   addToCart: (item: CartItem) => void;
   removeFromCart: (index: number) => void;
   clearCart: () => void;
@@ -37,6 +44,10 @@ type CartContextType = {
 
 const CartContext = createContext<CartContextType>({
   cart: [],
+  hydrated: false,
+  deliveryPreference: EMPTY_DELIVERY,
+  setDeliveryPreference: () => {},
+  restoreCart: () => {},
   addToCart: () => {},
   removeFromCart: () => {},
   clearCart: () => {},
@@ -46,6 +57,7 @@ const CartContext = createContext<CartContextType>({
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [deliveryPreference, setDeliveryPreference] = useState(EMPTY_DELIVERY);
   // The cart cannot be read during SSR, so it hydrates from localStorage after
   // mount. That left a window where the SAVED cart was overwritten by the
   // EMPTY one: effects run in declaration order after the same commit, so the
@@ -62,6 +74,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const saved = localStorage.getItem('cart');
       if (saved) setCart(JSON.parse(saved));
     } catch { /* corrupt JSON — start with an empty cart rather than crashing */ }
+    try {
+      const raw = localStorage.getItem('basket-delivery');
+      const saved = raw && JSON.parse(raw);
+      if (typeof saved?.country === 'string' && typeof saved?.methodId === 'string') setDeliveryPreference(saved);
+    } catch { /* Invalid saved preferences fall back to the available countries. */ }
     setHydrated(true);
   }, []);
 
@@ -69,6 +86,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (!hydrated) return;
     localStorage.setItem('cart', JSON.stringify(cart));
   }, [cart, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try { localStorage.setItem('basket-delivery', JSON.stringify(deliveryPreference)); }
+    catch { /* Continue with the current in-memory preference. */ }
+  }, [deliveryPreference, hydrated]);
+
+  function restoreCart(items: CartItem[], delivery: BasketDeliveryPreference) {
+    setCart(items);
+    setDeliveryPreference(delivery);
+  }
 
   function addToCart(item: CartItem) {
     // productId is what makes the per-product funnel analysis possible — which
@@ -136,7 +164,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <CartContext.Provider value={{ cart, addToCart, removeFromCart, clearCart, cartCount, updateQuantity }}>
+    <CartContext.Provider value={{ cart, hydrated, deliveryPreference, setDeliveryPreference, restoreCart, addToCart, removeFromCart, clearCart, cartCount, updateQuantity }}>
       {children}
     </CartContext.Provider>
   );

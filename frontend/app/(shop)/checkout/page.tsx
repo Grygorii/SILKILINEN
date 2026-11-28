@@ -274,10 +274,10 @@ function PaymentForm({
 export default function CheckoutPage() {
   const locale = localeFromPathname(usePathname());
   const copy = getDictionary(locale).checkout;
-  const { cart, clearCart, removeFromCart } = useCart();
+  const { cart, clearCart, removeFromCart, deliveryPreference } = useCart();
   const { currency, format } = useCurrency();
   const { customer, refresh: refreshCustomer } = useCustomer();
-  const { countries, ready: deliveryReady } = useDeliveryCountries();
+  const { countries, policy: deliveryPolicy, ready: deliveryReady } = useDeliveryCountries();
   const allowedCountries = [...countries].sort(byDeliveryCountryName);
   const countryKey = allowedCountries.join(',');
   const savedCountry = customer?.defaultShippingAddress?.country?.trim().toUpperCase() || '';
@@ -335,7 +335,11 @@ export default function CheckoutPage() {
   const shippingMethodRef = useRef('');
   const priceVersion = useRef(0);
   const intentUpdates = useRef<Promise<void>>(Promise.resolve());
+  const preferredCountry = deliveryPreference.country;
+  const preferredMethod = deliveryPolicy?.destinations.find(entry => entry.country === preferredCountry)
+    ?.methods.find(method => method.id === deliveryPreference.methodId)?.id || '';
   const currentCountry = allowedCountries.includes(destinationChoice) ? destinationChoice
+    : allowedCountries.includes(preferredCountry) ? preferredCountry
     : allowedCountries.includes(savedCountry) ? savedCountry
       : allowedCountries.includes('IE') ? 'IE' : allowedCountries[0] || '';
   const previousCartKey = useRef('');
@@ -343,6 +347,7 @@ export default function CheckoutPage() {
 
   function applySummary(next: OrderSummary) {
     setSummary(next);
+    shippingMethodRef.current = next.shipping.id;
     const code = next.discountCode || '';
     setAppliedCode(code);
     appliedCodeRef.current = code;
@@ -375,7 +380,7 @@ export default function CheckoutPage() {
             size: i.size,
           })),
           shippingCountry: country,
-          shippingMethodId: shippingMethodRef.current,
+          shippingMethodId: shippingMethodRef.current || (country === preferredCountry ? preferredMethod : ''),
           discountCode: discountCode !== undefined ? discountCode : (appliedCodeRef.current || undefined),
           currency,
         }),
@@ -426,7 +431,7 @@ export default function CheckoutPage() {
           // Preserve the chosen country + applied discount across a re-validate
           // (cart change) so the recreated intent doesn't reset them.
           shippingCountry: country,
-          shippingMethodId: shippingMethodRef.current,
+          shippingMethodId: shippingMethodRef.current || (country === preferredCountry ? preferredMethod : ''),
           discountCode: appliedCodeRef.current || undefined,
           currency,
           attribution,
@@ -532,7 +537,7 @@ export default function CheckoutPage() {
     } else void fetchQuote();
   });
 
-  useEffect(() => { refreshPricing(); }, [cartKey, countryKey, deliveryReady, savedCountry]);
+  useEffect(() => { refreshPricing(); }, [cartKey, countryKey, deliveryReady, savedCountry, preferredCountry, preferredMethod]);
 
   async function applyDiscount() {
     setDiscountError('');
