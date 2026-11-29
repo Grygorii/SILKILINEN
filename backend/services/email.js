@@ -1,4 +1,4 @@
-const { sendTracked } = require('./emailDelivery');
+const { fromAddress, sendTracked } = require('./emailDelivery');
 const { SILK_CARE } = require('./emailCatalog');
 const { sign: signUnsub } = require('../utils/unsubscribeSign');
 const { getSiteSettings } = require('./siteSettings');
@@ -885,21 +885,26 @@ function campaignCards(cards, christmas) {
 }
 
 function christmasCampaignHtml(body, offer, offerTerms, cards, footer) {
-  const preheader = offer ? 'Gift-boxed silk and ' + offer.value + '% off with ' + offer.code + '.' : 'Thoughtful silk gifts from SILKILINEN.';
-  const banner = offer ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fbf1df;border:1px solid #e8cda4"><tr>' +
-    '<td align="center" style="padding:18px 12px;color:#702d38"><p style="margin:0 0 5px;font:normal 27px Georgia,serif">' +
-    esc(offer.value) + '% off with ' + esc(offer.code) + '</p><p style="margin:0;color:#5d463b;font:13px/1.6 Arial,sans-serif">' +
+  const preheader = 'A note from Sabreena in Donegal, with a little thank-you for shopping with me.';
+  const banner = offer ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f9efe5;border:1px solid #ead5bd"><tr>' +
+    '<td style="padding:16px 17px;color:#732a39"><p style="margin:0 0 4px;font:normal 21px Georgia,serif">A little thank-you · ' +
+    esc(offer.value) + '% off with ' + esc(offer.code) + '</p><p style="margin:0;color:#574737;font:13px/1.6 Arial,sans-serif">' +
     esc('Enter the code at checkout.' + offerTerms) + '</p></td></tr></table>' : '';
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>' +
-    '<body style="margin:0;padding:22px 10px;background:#eee6df"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all">' +
+  // The symbols stay visible in clients that remove styles or disable motion.
+  const sparkle = '<style>@media (prefers-reduced-motion:no-preference){' +
+    '@keyframes christmas-twinkle{0%,100%{opacity:1}50%{opacity:.55}}' +
+    '.christmas-star{animation:christmas-twinkle 2.4s ease-in-out 2}}</style>';
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    sparkle + '</head><body style="margin:0;padding:22px 10px;background:#f0ebe3"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all">' +
     esc(preheader) + '</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">' +
     '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;border-collapse:collapse">' +
-    '<tr><td align="center" bgcolor="#421d28" style="padding:29px 18px 32px;color:#fff6e9;border-bottom:3px solid #c49a67">' +
-    '<p style="letter-spacing:.24em;margin:0;color:#ead1a6;font:600 13px Arial,sans-serif">SILKILINEN</p>' +
-    '<p aria-hidden="true" style="color:#e9c996;margin:13px 0 5px;font-size:20px;line-height:1">✦ &nbsp; ✧ &nbsp; ✦</p>' +
-    '<h1 style="font:normal 36px/1.1 Georgia,serif;margin:0 0 9px;color:#fff6e9">A little Christmas magic</h1>' +
-    '<p style="margin:0;color:#ead1a6;font:14px/1.4 Arial,sans-serif">Silk gifts for slow mornings and restful nights</p></td></tr>' +
-    '<tr><td bgcolor="#fffaf3" style="padding:25px 22px;color:#2a2218;font:15px/1.65 Arial,sans-serif">' +
+    '<tr><td align="center" bgcolor="#263a30" style="padding:23px 16px 27px;border-top:4px solid #822d3d;border-bottom:2px solid #c8a16c;color:#fff7e9">' +
+    '<p style="margin:0;color:#f9e3bd;font:600 12px Arial,sans-serif;letter-spacing:.22em">SILKILINEN</p>' +
+    '<p aria-hidden="true" style="margin:12px 0 7px;color:#e8c784;font:19px/1 Georgia,serif">✧ &nbsp; ✦ &nbsp; ' +
+    '<span class="christmas-star">✧</span> &nbsp; ✦ &nbsp; ✧</p>' +
+    '<h1 style="margin:0 0 8px;color:#fff7e9;font:normal 32px/1.15 Georgia,serif">Christmas wishes from Donegal</h1>' +
+    '<p style="margin:0;color:#f9e3bd;font:italic 16px/1.45 Georgia,serif">A note from Sabreena</p></td></tr>' +
+    '<tr><td bgcolor="#fffbf5" style="padding:25px 22px;color:#2a2218;font:15px/1.65 Arial,sans-serif">' +
     emailParagraphs(body) + banner + cards + footer + '</td></tr></table></td></tr></table></body></html>';
 }
 
@@ -913,7 +918,7 @@ function buildCampaignEmail(campaign, { to, jobId, offer, products = [] } = {}) 
     if (item) url.searchParams.set('utm_content', item);
     return url.href;
   }
-  const shop = tracked(christmas ? '/shop?category=home' : '/shop');
+  const shop = tracked('/shop');
   const cards = products.map(item => ({ ...item, url: tracked('/product/' + encodeURIComponent(item.slug), item.slug) }));
   const cardHtml = campaignCards(cards, christmas);
   const unsub = jobId
@@ -931,7 +936,13 @@ function buildCampaignEmail(campaign, { to, jobId, offer, products = [] } = {}) 
     '<p style="font-size:12px;color:#6b6358">' + esc(brandLocation()) + ' · ' + esc(supportEmail()) +
     '<br><a style="color:inherit" href="' + esc(unsub) + '">Unsubscribe from offers</a></p>';
   const message = christmas
-    ? { subject: campaign.subject, to, html: christmasCampaignHtml(campaign.body, offer, offerTerms, cardHtml, footer) }
+    ? {
+      subject: campaign.subject,
+      to,
+      from: 'Sabreena at SILKILINEN <' + fromAddress().trim().replace(/^.*<([^<>]+)>$/, '$1') + '>',
+      replyTo: supportEmail(),
+      html: christmasCampaignHtml(campaign.body, offer, offerTerms, cardHtml, footer),
+    }
     : buildCustomEmail({ subject: campaign.subject, body }, to, cardHtml + footer);
   const productLinks = cards.map(item => item.name + ': ' + item.url);
   return { ...message, text: [body, ...productLinks, 'Shop SILKILINEN: ' + shop,

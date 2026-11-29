@@ -57,6 +57,7 @@ function admin(path, body) {
 describe('email campaigns', () => {
   it('requires a confirmed eligible audience, sends once, and removes an opt-out from every related draft', async () => {
     vi.stubEnv('RESEND_API_KEY', 'resend-fixture');
+    vi.stubEnv('RESEND_FROM_EMAIL', 'Silkilinen <hello@silkilinen.example>');
     const sent = [];
     vi.stubGlobal('fetch', async (url, options) => {
       if (new URL(url).hostname !== 'api.resend.com') return nativeFetch(url, options);
@@ -78,7 +79,8 @@ describe('email campaigns', () => {
     expect(draft).toMatchObject({ eligible: 1, audienceCount: 2, status: 'draft', offerPercent: 10 });
     expect(JSON.stringify(draft)).not.toContain(email);
     expect(draft.preview).toContain('&lt;gift&gt;');
-    expect(draft.preview).toContain('A little Christmas magic');
+    expect(draft.preview).toContain('Christmas wishes from Donegal');
+    expect(draft.preview).toContain('A note from Sabreena');
     expect(draft.preview).toContain('Cream pillowcase gift box');
     expect(draft.preview).toContain('10% off with SILK10');
     expect(draft.preview).not.toContain('Sold out pillowcase');
@@ -94,6 +96,8 @@ describe('email campaigns', () => {
     expect(await processEmailFollowUps()).toBe(0);
     expect(sent).toHaveLength(1);
     expect([sent[0].to].flat()).toEqual([email]);
+    expect(sent[0].from).toBe('Sabreena at SILKILINEN <hello@silkilinen.example>');
+    expect(sent[0].reply_to).toBeTruthy();
     expect(sent[0].headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
     expect(sent[0].html).toContain('utm_content=cream-silk-pillowcase');
     expect(sent[0].text).toContain('/product/cream-silk-pillowcase?');
