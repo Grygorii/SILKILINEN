@@ -28,6 +28,7 @@ export default function CampaignsPanel({ onActivity, onRead }: { onActivity: () 
   const [draft, setDraft] = useState<Fields>(blank);
   const [creating, setCreating] = useState(false);
   const [addresses, setAddresses] = useState('');
+  const [testEmail, setTestEmail] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -65,14 +66,14 @@ export default function CampaignsPanel({ onActivity, onRead }: { onActivity: () 
     }
   }, [sending]);
 
-  async function perform(action: () => Promise<void>, success: string) {
+  async function perform(action: () => Promise<void>, success: string, refresh = true) {
     setBusy(true);
     setError('');
     setFeedback('');
     try {
       await action();
       setFeedback(success);
-      setRevision(n => n + 1);
+      if (refresh) setRevision(n => n + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The campaign could not be updated.');
     } finally { setBusy(false); }
@@ -190,6 +191,19 @@ export default function CampaignsPanel({ onActivity, onRead }: { onActivity: () 
         <h3>Email preview</h3>
         <p><strong>{campaign.subject}</strong></p>
         {unsaved && <p className={styles.campaignNote}>Save the draft to refresh the preview.</p>}
+        {campaign.status === 'draft' && <form className={styles.formFields} onSubmit={event => {
+          event.preventDefault();
+          const email = testEmail.trim();
+          if (!email || busy || unsaved || !overview?.configured || !campaign.offerValid) return;
+          void perform(() => api.post<void>(endpoint + '/' + campaign._id + '/test', { email }),
+            'Test email accepted for ' + email + '. Check your inbox or junk folder.', false);
+        }}>
+          <label>Test recipient email<input type="email" autoComplete="email" value={testEmail} maxLength={254} required
+            onChange={event => setTestEmail(event.target.value)} /></label>
+          <div className={styles.actions}>
+            <button className={styles.secondary} type="submit" disabled={busy || !testEmail.trim() || !!unsaved || !overview?.configured || !campaign.offerValid}>Send test</button>
+          </div>
+        </form>}
         <iframe title={campaign.name + ' email preview'} className={styles.previewFrame} sandbox="" referrerPolicy="no-referrer" srcDoc={preview} />
       </div>}
     </div>

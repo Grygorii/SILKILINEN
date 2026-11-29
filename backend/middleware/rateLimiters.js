@@ -16,6 +16,12 @@ const emailBlastLimit = rateLimit({
   message: { error: 'Too many bulk-email sends in the last hour. Wait a few minutes and try again.' },
 });
 
+const emailTestLimit = rateLimit({
+  ...base,
+  max: 10,
+  message: { error: 'Too many test emails in the last hour. Try again later.' },
+});
+
 // AI-heavy admin actions (site audit, analysis regenerate, advisor test) — bound spend.
 const aiLimit = rateLimit({
   ...base,
@@ -47,4 +53,4 @@ const globalLimit = rateLimit({
   message: { error: 'Too many requests. Please slow down.' },
 });
 
-module.exports = { emailBlastLimit, aiLimit, globalLimit };
+module.exports = { emailBlastLimit, emailTestLimit, aiLimit, globalLimit };

@@ -908,10 +908,11 @@ function christmasCampaignHtml(body, offer, offerTerms, cards, footer) {
     emailParagraphs(body) + banner + cards + footer + '</td></tr></table></td></tr></table></body></html>';
 }
 
-function buildCampaignEmail(campaign, { to, jobId, offer, products = [] } = {}) {
+function buildCampaignEmail(campaign, { to, jobId, offer, products = [], test = false } = {}) {
   const christmas = campaign.presentation === 'christmas';
   function tracked(path, item) {
     const url = new URL(siteUrl(path));
+    if (test) return url.href;
     url.searchParams.set('utm_source', 'newsletter');
     url.searchParams.set('utm_medium', 'email');
     url.searchParams.set('utm_campaign', campaign.campaignKey);
@@ -921,7 +922,7 @@ function buildCampaignEmail(campaign, { to, jobId, offer, products = [] } = {}) 
   const shop = tracked('/shop');
   const cards = products.map(item => ({ ...item, url: tracked('/product/' + encodeURIComponent(item.slug), item.slug) }));
   const cardHtml = campaignCards(cards, christmas);
-  const unsub = jobId
+  const unsub = jobId && !test
     ? (process.env.BACKEND_URL || 'https://silkilinen-production.up.railway.app') +
       '/api/campaign-unsubscribe?id=' + jobId + '&sig=' + signUnsub(String(jobId), 'campaign-email')
     : '#';
@@ -934,7 +935,8 @@ function buildCampaignEmail(campaign, { to, jobId, offer, products = [] } = {}) 
     ';color:#faf8f4;text-decoration:none;border-radius:3px">' +
     (christmas ? 'Explore Christmas gifts' : 'Shop SILKILINEN') + '</a></p>' +
     '<p style="font-size:12px;color:#6b6358">' + esc(brandLocation()) + ' · ' + esc(supportEmail()) +
-    '<br><a style="color:inherit" href="' + esc(unsub) + '">Unsubscribe from offers</a></p>';
+    (test ? '<br><span style="text-decoration:underline">Unsubscribe from offers</span></p>'
+      : '<br><a style="color:inherit" href="' + esc(unsub) + '">Unsubscribe from offers</a></p>');
   const message = christmas
     ? {
       subject: campaign.subject,
@@ -945,8 +947,13 @@ function buildCampaignEmail(campaign, { to, jobId, offer, products = [] } = {}) 
     }
     : buildCustomEmail({ subject: campaign.subject, body }, to, cardHtml + footer);
   const productLinks = cards.map(item => item.name + ': ' + item.url);
-  return { ...message, text: [body, ...productLinks, 'Shop SILKILINEN: ' + shop,
-    'Unsubscribe from offers: ' + unsub, supportEmail()].join('\n\n'), headers: marketingHeaders(jobId ? unsub : '') };
+  const unsubscribeText = test ? 'Unsubscribe link disabled for this test.' : 'Unsubscribe from offers: ' + unsub;
+  return {
+    ...message,
+    subject: test ? '[TEST] ' + message.subject : message.subject,
+    text: [body, ...productLinks, 'Shop SILKILINEN: ' + shop, unsubscribeText, supportEmail()].join('\n\n'),
+    headers: marketingHeaders(jobId && !test ? unsub : ''),
+  };
 }
 
 // Keep the original template builders independent from the transport. Previews

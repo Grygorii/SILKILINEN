@@ -85,9 +85,34 @@ describe('email campaigns', () => {
     expect(draft.preview).toContain('10% off with SILK10');
     expect(draft.preview).not.toContain('Sold out pillowcase');
     expect(draft.preview).toContain('href="#"');
+
+    const unauthorized = await nativeFetch(base + '/admin/' + id + '/test', {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': '1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: newcomer }),
+    });
+    expect(unauthorized.status).toBe(401);
+    expect((await admin('/' + id + '/test', { email: [email, newcomer] })).status).toBe(400);
+    expect((await admin('/' + id + '/test', { email: email + ',' + newcomer })).status).toBe(400);
+    expect((await admin('/' + id + '/test', { email: 'preview-inbox@example.test' })).status).toBe(204);
+    expect(sent).toHaveLength(1);
+    const testMessage = sent.pop();
+    expect([testMessage.to].flat()).toEqual(['preview-inbox@example.test']);
+    expect(testMessage.subject).toBe('[TEST] Gifts in silk');
+    expect(testMessage.from).toBe('Sabreena at SILKILINEN <hello@silkilinen.example>');
+    expect(testMessage.html).toContain('/product/cream-silk-pillowcase');
+    expect(testMessage.html).toContain('10% off with SILK10');
+    expect(testMessage.html).not.toContain('utm_campaign=');
+    expect(testMessage.html).not.toContain('/api/campaign-unsubscribe');
+    expect(testMessage.headers?.['List-Unsubscribe']).toBeUndefined();
+    expect(await Activity.countDocuments({ campaignId: id })).toBe(0);
+    const afterTest = await admin('/' + id).then(r => r.json());
+    expect(afterTest).toMatchObject({ status: 'draft', eligible: 1, audienceCount: 2 });
+
     expect(await processEmailFollowUps()).toBe(0);
     expect((await admin('/' + id + '/launch', { confirmedCount: 2, confirmedOffer: 10 })).status).toBe(409);
     expect((await admin('/' + id + '/launch', { confirmedCount: 1, confirmedOffer: 10 })).status).toBe(202);
+    expect((await admin('/' + id + '/test', { email: newcomer })).status).toBe(409);
     expect((await admin('/' + id + '/launch', { confirmedCount: 1, confirmedOffer: 10 })).status).toBe(409);
     await admin('/' + id + '/state', { status: 'paused' });
     expect(await processEmailFollowUps()).toBe(0);

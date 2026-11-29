@@ -1,13 +1,14 @@
 const express = require('express');
 const { randomUUID } = require('node:crypto');
 const { requireAuth } = require('../middleware/auth');
-const { emailBlastLimit } = require('../middleware/rateLimiters');
+const { emailBlastLimit, emailTestLimit } = require('../middleware/rateLimiters');
 const EmailCampaign = require('../models/EmailCampaign');
 const EmailActivity = require('../models/EmailActivity');
 const MarketingOptOut = require('../models/MarketingOptOut');
 const Product = require('../models/Product');
 const { buildCampaignEmail } = require('../services/email');
-const { KEY, LIMIT, parseAudience, getOffer, eligibleAudience, queueCampaign, featuredProducts, featuredProductFilter } = require('../services/emailCampaigns');
+const { deliver } = require('../services/emailDelivery');
+const { KEY, LIMIT, isCampaignEmail, parseAudience, getOffer, eligibleAudience, queueCampaign, featuredProducts, featuredProductFilter } = require('../services/emailCampaigns');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -85,6 +86,27 @@ router.post('/:id/audience', async (req, res) => {
   }, { $addToSet: { audience: { $each: hashes } } }, { returnDocument: 'after' }).select('audience').lean();
   if (!changed) return res.status(409).json({ error: 'The campaign is locked or its audience limit would be exceeded.' });
   res.json({ total: changed.audience.length, ignored: parsed.ignored, duplicates: parsed.duplicates, suppressed: suppressed.size });
+});
+
+router.post('/:id/test', emailTestLimit, async (req, res) => {
+  if (!process.env.RESEND_API_KEY) return res.status(503).json({ error: 'Email sending is currently unavailable.' });
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+  if (!isCampaignEmail(email)) return res.status(400).json({ error: 'Enter one valid email address.' });
+  const campaign = await EmailCampaign.findOne({ _id: req.params.id, status: 'draft' })
+    .select('campaignKey subject body promoCode presentation featuredProductIds').lean();
+  if (!campaign) return res.status(409).json({ error: 'Only a saved draft can be sent as a test.' });
+  const [offer, products] = await Promise.all([
+    getOffer(campaign.promoCode),
+    featuredProducts(campaign.featuredProductIds, campaign.presentation),
+  ]);
+  if (campaign.promoCode && !offer) return res.status(409).json({ error: 'The discount code is unavailable.' });
+  try {
+    await deliver(buildCampaignEmail(campaign, { to: email, offer, products, test: true }));
+    res.sendStatus(204);
+  } catch (error) {
+    req.log?.warn({ code: error.code || error.name }, 'campaign test email failed');
+    res.status(502).json({ error: 'The email provider could not accept the test. Check the address and try again.' });
+  }
 });
 
 router.post('/:id/launch', emailBlastLimit, async (req, res) => {

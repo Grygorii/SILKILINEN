@@ -40,11 +40,15 @@ function digest(address, key) {
   return createHmac('sha256', key).update('email-campaign:' + normalize(address)).digest('hex');
 }
 
+function isCampaignEmail(email) {
+  return typeof email === 'string' && email.length <= 254 && EMAIL.test(email);
+}
+
 async function parseAudience(input) {
   if (typeof input !== 'string' || input.length > 70000) return null;
   const cells = input.split(/[\s,;]+/).map(value => normalize(value.replace(/^"|"$/g, ''))).filter(Boolean);
   if (cells.length > LIMIT) return null;
-  const emails = cells.filter(value => value.length <= 254 && EMAIL.test(value));
+  const emails = cells.filter(isCampaignEmail);
   const distinct = [...new Set(emails)];
   const secret = distinct.length ? await audienceKey() : null;
   return { hashes: distinct.map(email => digest(email, secret)), duplicates: emails.length - distinct.length, ignored: cells.length - emails.length };
@@ -158,4 +162,4 @@ async function suppressCampaignEmail(address, knownDigest) {
   ]);
 }
 
-module.exports = { KEY, LIMIT, digest, audienceKey, parseAudience, getOffer, eligibleAudience, stillEligible, queueCampaign, suppressCampaignEmail, featuredProductFilter, featuredProducts };
+module.exports = { KEY, LIMIT, digest, audienceKey, isCampaignEmail, parseAudience, getOffer, eligibleAudience, stillEligible, queueCampaign, suppressCampaignEmail, featuredProductFilter, featuredProducts };
