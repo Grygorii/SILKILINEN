@@ -890,18 +890,22 @@ function christmasCampaignHtml(body, offer, offerTerms, cards, footer) {
     '<td style="padding:16px 17px;color:#732a39"><p style="margin:0 0 4px;font:normal 21px Georgia,serif">A little thank-you · ' +
     esc(offer.value) + '% off with ' + esc(offer.code) + '</p><p style="margin:0;color:#574737;font:13px/1.6 Arial,sans-serif">' +
     esc('Enter the code at checkout.' + offerTerms) + '</p></td></tr></table>' : '';
-  // The symbols stay visible in clients that remove styles or disable motion.
-  const sparkle = '<style>@media (prefers-reduced-motion:no-preference){' +
-    '@keyframes christmas-twinkle{0%,100%{opacity:1}50%{opacity:.55}}' +
-    '.christmas-star{animation:christmas-twinkle 2.4s ease-in-out 2}}</style>';
+  const foil = esc(siteUrl('/email/christmas-gold-foil'));
+  // The GIF opens and ends on the same still artwork. Clients with reduced-motion CSS get the PNG.
+  const motionStyles = '<style>@media (prefers-reduced-motion:reduce){' +
+    '.christmas-foil-animated{display:none!important}' +
+    '.christmas-foil-still{display:block!important;max-height:none!important}}</style>';
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    sparkle + '</head><body style="margin:0;padding:22px 10px;background:#f0ebe3"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all">' +
+    motionStyles + '</head><body style="margin:0;padding:22px 10px;background:#f0ebe3"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all">' +
     esc(preheader) + '</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">' +
     '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;border-collapse:collapse">' +
     '<tr><td align="center" bgcolor="#263a30" style="padding:23px 16px 27px;border-top:4px solid #822d3d;border-bottom:2px solid #c8a16c;color:#fff7e9">' +
     '<p style="margin:0;color:#f9e3bd;font:600 12px Arial,sans-serif;letter-spacing:.22em">SILKILINEN</p>' +
-    '<p aria-hidden="true" style="margin:12px 0 7px;color:#e8c784;font:19px/1 Georgia,serif">✧ &nbsp; ✦ &nbsp; ' +
-    '<span class="christmas-star">✧</span> &nbsp; ✦ &nbsp; ✧</p>' +
+    '<p aria-hidden="true" style="margin:8px 0 4px;text-align:center;line-height:1">' +
+    '<img class="christmas-foil-animated" src="' + foil + '.gif" width="172" height="38" alt="" ' +
+    'style="display:block;width:172px;height:38px;margin:0 auto;border:0">' +
+    '<!--[if !mso]><!--><img class="christmas-foil-still" src="' + foil + '.png" width="172" height="38" alt="" ' +
+    'style="display:none;max-height:0;overflow:hidden;width:172px;height:38px;margin:0 auto;border:0;mso-hide:all"><!--<![endif]--></p>' +
     '<h1 style="margin:0 0 8px;color:#fff7e9;font:normal 32px/1.15 Georgia,serif">Christmas wishes from Donegal</h1>' +
     '<p style="margin:0;color:#f9e3bd;font:italic 16px/1.45 Georgia,serif">A note from Sabreena</p></td></tr>' +
     '<tr><td bgcolor="#fffbf5" style="padding:25px 22px;color:#2a2218;font:15px/1.65 Arial,sans-serif">' +

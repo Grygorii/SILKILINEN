@@ -81,6 +81,9 @@ describe('email campaigns', () => {
     expect(draft.preview).toContain('&lt;gift&gt;');
     expect(draft.preview).toContain('Christmas wishes from Donegal');
     expect(draft.preview).toContain('A note from Sabreena');
+    expect(draft.preview).toContain('/email/christmas-gold-foil.gif');
+    expect(draft.preview).toContain('/email/christmas-gold-foil.png');
+    expect(draft.preview).toContain('prefers-reduced-motion:reduce');
     expect(draft.preview).toContain('Cream pillowcase gift box');
     expect(draft.preview).toContain('10% off with SILK10');
     expect(draft.preview).not.toContain('Sold out pillowcase');
@@ -102,6 +105,7 @@ describe('email campaigns', () => {
     expect(testMessage.from).toBe('Sabreena at SILKILINEN <hello@silkilinen.example>');
     expect(testMessage.html).toContain('/product/cream-silk-pillowcase');
     expect(testMessage.html).toContain('10% off with SILK10');
+    expect(testMessage.html).toContain('/email/christmas-gold-foil.gif');
     expect(testMessage.html).not.toContain('utm_campaign=');
     expect(testMessage.html).not.toContain('/api/campaign-unsubscribe');
     expect(testMessage.headers?.['List-Unsubscribe']).toBeUndefined();

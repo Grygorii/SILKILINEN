@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
+import { brand } from '@/lib/brand';
 import styles from './page.module.css';
 
 const endpoint = '/api/admin/email-campaigns';
@@ -90,7 +91,7 @@ export default function CampaignsPanel({ onActivity, onRead }: { onActivity: () 
     }, 'Draft saved.');
   }
 
-  const preview = campaign?.preview.replace(/<head>/i, '<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src https://res.cloudinary.com; style-src \'unsafe-inline\'">');
+  const preview = campaign?.preview.replace(/<head>/i, '<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src https://res.cloudinary.com ' + brand.url + '/email/; style-src \'unsafe-inline\'">');
   const dirty = campaign && (['name', 'subject', 'body', 'promoCode', 'presentation'] as const)
     .some(key => draft[key] !== (campaign[key] || blank[key]));
   const productsChanged = campaign && JSON.stringify(draft.featuredProductIds) !== JSON.stringify(campaign.featuredProductIds || []);
