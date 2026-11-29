@@ -32,11 +32,11 @@ import { basketCopy } from '@/lib/basketCopy';
 const API = process.env.NEXT_PUBLIC_API_URL;
 
 const champagneBriefsCopy = {
-  en: { included: 'Includes one pair of briefs. Bra shown for styling.', delivery: 'Delivery to Ireland', rates: 'All delivery rates' },
-  de: { included: 'Enthält einen Slip. Der abgebildete BH dient dem Styling.', delivery: 'Lieferung nach Irland', rates: 'Alle Versandkosten' },
-  fr: { included: 'Comprend une culotte. Le soutien-gorge est présenté pour le style.', delivery: 'Livraison en Irlande', rates: 'Tous les tarifs de livraison' },
-  it: { included: 'Include uno slip. Il reggiseno è mostrato a scopo illustrativo.', delivery: 'Consegna in Irlanda', rates: 'Tutti i costi di consegna' },
-  es: { included: 'Incluye una braguita. El sujetador se muestra como complemento.', delivery: 'Envío a Irlanda', rates: 'Todas las tarifas de envío' },
+  en: { included: 'Includes one pair of briefs.', delivery: 'Delivery to Ireland', rates: 'All delivery rates' },
+  de: { included: 'Enthält einen Slip.', delivery: 'Lieferung nach Irland', rates: 'Alle Versandkosten' },
+  fr: { included: 'Comprend une culotte.', delivery: 'Livraison en Irlande', rates: 'Tous les tarifs de livraison' },
+  it: { included: 'Include uno slip.', delivery: 'Consegna in Irlanda', rates: 'Tutti i costi di consegna' },
+  es: { included: 'Incluye una braguita.', delivery: 'Envío a Irlanda', rates: 'Todas las tarifas de envío' },
 };
 
 async function getProduct(id: string, locale: PageLocale = 'en') {
