@@ -13,6 +13,7 @@ const Newsletter = require('../models/Newsletter');
 const Customer = require('../models/Customer');
 const OptOut = require('../models/MarketingOptOut');
 const Promo = require('../models/PromoCode');
+const Product = require('../models/Product');
 const { digest, audienceKey, KEY } = require('../services/emailCampaigns');
 const { csrf } = require('../middleware/csrf');
 const { sign } = require('../utils/unsubscribeSign');
@@ -26,7 +27,7 @@ const newcomer = 'previous-buyer@example.test';
 beforeAll(async () => {
   mongo = await MongoMemoryReplSet.create({ binary: { version: '7.0.24' }, replSet: { count: 1 } });
   await mongoose.connect(mongo.getUri(), { dbName: 'email_campaign_tests' });
-  await Promise.all([Campaign, Activity, Newsletter, Customer, OptOut, Promo].map(model => model.init()));
+  await Promise.all([Campaign, Activity, Newsletter, Customer, OptOut, Promo, Product].map(model => model.init()));
   const app = express();
   app.use(express.json(), cookies(), csrf);
   app.use('/admin', require('../routes/adminEmailCampaigns'));
@@ -64,7 +65,11 @@ describe('email campaigns', () => {
     });
     await Promo.create({ code: 'SILK10', type: 'percentage', value: 10 });
     await Newsletter.create({ email, source: 'website' });
-    const fields = { name: 'Christmas', subject: 'Gifts in silk', body: 'A <gift> this Christmas.', promoCode: 'SILK10' };
+    const gift = await Product.create({ name: 'Cream silk pillowcase', slug: 'cream-silk-pillowcase', price: 54, status: 'active', totalStock: 2,
+      images: [{ url: 'https://res.cloudinary.com/gifts/image/upload/cream.jpg', alt: 'Cream pillowcase gift box', isPrimary: true }] });
+    const unavailable = await Product.create({ name: 'Sold out pillowcase', slug: 'sold-out-pillowcase', price: 54, status: 'sold_out', totalStock: 0 });
+    const fields = { name: 'Christmas', subject: 'Gifts in silk', body: 'A <gift> this Christmas.', promoCode: 'SILK10',
+      presentation: 'christmas', featuredProductIds: [gift.id, unavailable.id] };
     const { id } = await admin('/', fields).then(r => r.json());
     const other = await Campaign.create({ ...fields, campaignKey: 'second', audience: [digest(email, await audienceKey())] });
     const responses = await admin('/' + id + '/audience', { addresses: email.toUpperCase() + '\n' + email + '\n' + newcomer }).then(r => r.json());
@@ -73,6 +78,11 @@ describe('email campaigns', () => {
     expect(draft).toMatchObject({ eligible: 1, audienceCount: 2, status: 'draft', offerPercent: 10 });
     expect(JSON.stringify(draft)).not.toContain(email);
     expect(draft.preview).toContain('&lt;gift&gt;');
+    expect(draft.preview).toContain('A little Christmas magic');
+    expect(draft.preview).toContain('Cream pillowcase gift box');
+    expect(draft.preview).toContain('10% off with SILK10');
+    expect(draft.preview).not.toContain('Sold out pillowcase');
+    expect(draft.preview).toContain('href="#"');
     expect(await processEmailFollowUps()).toBe(0);
     expect((await admin('/' + id + '/launch', { confirmedCount: 2, confirmedOffer: 10 })).status).toBe(409);
     expect((await admin('/' + id + '/launch', { confirmedCount: 1, confirmedOffer: 10 })).status).toBe(202);
@@ -85,6 +95,9 @@ describe('email campaigns', () => {
     expect(sent).toHaveLength(1);
     expect([sent[0].to].flat()).toEqual([email]);
     expect(sent[0].headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
+    expect(sent[0].html).toContain('utm_content=cream-silk-pillowcase');
+    expect(sent[0].text).toContain('/product/cream-silk-pillowcase?');
+    expect(sent[0].html).toContain('Unsubscribe from offers');
     const job = await Activity.findOne({ key: KEY });
     const url = base + '/api/campaign-unsubscribe?id=' + job.id + '&sig=' + sign(job.id, 'campaign-email');
     expect((await nativeFetch(url)).status).toBe(200);

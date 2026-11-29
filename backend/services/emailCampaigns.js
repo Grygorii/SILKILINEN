@@ -7,6 +7,7 @@ const Customer = require('../models/Customer');
 const Newsletter = require('../models/Newsletter');
 const SystemState = require('../models/SystemState');
 const PromoCode = require('../models/PromoCode');
+const Product = require('../models/Product');
 const Redemption = require('../models/PromoCodeRedemption');
 const { validateDiscount } = require('./discounts');
 
@@ -47,6 +48,23 @@ async function parseAudience(input) {
   const distinct = [...new Set(emails)];
   const secret = distinct.length ? await audienceKey() : null;
   return { hashes: distinct.map(email => digest(email, secret)), duplicates: emails.length - distinct.length, ignored: cells.length - emails.length };
+}
+
+const featuredProductFilter = { status: 'active', slug: { $ne: '' }, totalStock: { $gt: 0 } };
+
+async function featuredProducts(ids = [], presentation) {
+  if (!ids.length) return [];
+  const rows = await Product.find({ ...featuredProductFilter, _id: { $in: ids } })
+    .select('name slug images image').lean();
+  const byId = new Map(rows.map(row => [String(row._id), row]));
+  return ids.flatMap(id => {
+    const row = byId.get(String(id));
+    if (!row?.slug || !row.name) return [];
+    const detail = presentation === 'christmas' && row.slug.includes('pillowcase')
+      ? row.images?.find(item => item.slot === 'detail') : null;
+    const image = detail || row.images?.find(item => item.isPrimary) || row.images?.[0];
+    return [{ name: row.name, slug: row.slug, image: image?.url || row.image, alt: image?.alt || row.name }];
+  });
 }
 
 async function getOffer(code) {
@@ -140,4 +158,4 @@ async function suppressCampaignEmail(address, knownDigest) {
   ]);
 }
 
-module.exports = { KEY, LIMIT, digest, audienceKey, parseAudience, getOffer, eligibleAudience, stillEligible, queueCampaign, suppressCampaignEmail };
+module.exports = { KEY, LIMIT, digest, audienceKey, parseAudience, getOffer, eligibleAudience, stillEligible, queueCampaign, suppressCampaignEmail, featuredProductFilter, featuredProducts };

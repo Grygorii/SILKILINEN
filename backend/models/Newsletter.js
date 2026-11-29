@@ -5,6 +5,11 @@ const newsletterSchema = new mongoose.Schema({
   email:              { type: String, required: true, unique: true, lowercase: true, trim: true },
   source:             { type: String, default: 'popup' },
   subscribedAt:       { type: Date, default: Date.now },
+  consentImport: {
+    sourceFile: String,
+    recordedAt: Date,
+    basis: String,
+  },
   discountCodeIssued: { type: String, default: '' },
   discountCodeUsed:   { type: Boolean, default: false },
   isUnsubscribed:     { type: Boolean, default: false },

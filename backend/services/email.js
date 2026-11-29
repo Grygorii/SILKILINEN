@@ -834,10 +834,14 @@ function buildBackupAlert(err, to, occurredAt = new Date()) {
   };
 }
 
-function buildCustomEmail({ subject, body }, to, footer = '') {
-  const paragraphs = body.split(/\r?\n\s*\r?\n/).map(paragraph =>
+function emailParagraphs(body) {
+  return body.split(/\r?\n\s*\r?\n/).map(paragraph =>
     '<p style="margin:0 0 18px">' + esc(paragraph).replace(/\r?\n/g, '<br>') + '</p>'
   ).join('');
+}
+
+function buildCustomEmail({ subject, body }, to, footer = '') {
+  const paragraphs = emailParagraphs(body);
   return {
     to,
     subject,
@@ -851,25 +855,87 @@ function buildCustomEmail({ subject, body }, to, footer = '') {
   };
 }
 
-function buildCampaignEmail(campaign, { to, jobId, offer } = {}) {
-  const shop = new URL(siteUrl('/shop'));
-  shop.search = new URLSearchParams({ utm_source: 'newsletter', utm_medium: 'email', utm_campaign: campaign.campaignKey });
+function campaignImage(value) {
+  if (!value) return '';
+  try {
+    const url = new URL(value);
+    if (url.origin !== 'https://res.cloudinary.com' || !/^\/[^/]+\/image\/upload\//.test(url.pathname)) return '';
+    url.pathname = url.pathname.replace('/image/upload/', '/image/upload/c_fill,w_256,h_220,f_jpg,q_auto:good/');
+    return url.href;
+  } catch {
+    return '';
+  }
+}
+
+function campaignCards(cards, christmas) {
+  if (!cards.length) return '';
+  const accent = christmas ? '#702d38' : '#2a2218';
+  return '<h2 style="margin:28px 0 12px;font:normal 24px Georgia,serif;color:' + accent + '">' +
+    (christmas ? 'Silk gifts to unwrap' : 'Explore the collection') + '</h2>' +
+    cards.map(card => {
+      const image = campaignImage(card.image);
+      return '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 10px;border:1px solid #ead8c4;background:#fffaf4"><tr>' +
+        (image ? '<td width="112" valign="top" style="padding:8px 0 8px 8px"><a href="' + esc(card.url) +
+          '" style="text-decoration:none"><img src="' + esc(image) + '" width="112" height="96" alt="' + esc(card.alt || card.name) +
+          '" style="width:100%;height:auto;display:block;border:0;color:#6b6358;font:11px Arial,sans-serif"></a></td>' : '') +
+        '<td valign="middle" style="padding:12px 14px"><p style="margin:0 0 7px;color:#2a2218;font:normal 17px Georgia,serif">' +
+        esc(card.name) + '</p><a style="color:' + accent + ';font:600 13px Arial,sans-serif" href="' +
+        esc(card.url) + '">View gift →</a></td></tr></table>';
+    }).join('');
+}
+
+function christmasCampaignHtml(body, offer, offerTerms, cards, footer) {
+  const preheader = offer ? 'Gift-boxed silk and ' + offer.value + '% off with ' + offer.code + '.' : 'Thoughtful silk gifts from SILKILINEN.';
+  const banner = offer ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fbf1df;border:1px solid #e8cda4"><tr>' +
+    '<td align="center" style="padding:18px 12px;color:#702d38"><p style="margin:0 0 5px;font:normal 27px Georgia,serif">' +
+    esc(offer.value) + '% off with ' + esc(offer.code) + '</p><p style="margin:0;color:#5d463b;font:13px/1.6 Arial,sans-serif">' +
+    esc('Enter the code at checkout.' + offerTerms) + '</p></td></tr></table>' : '';
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>' +
+    '<body style="margin:0;padding:22px 10px;background:#eee6df"><div style="display:none;max-height:0;overflow:hidden;mso-hide:all">' +
+    esc(preheader) + '</div><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">' +
+    '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;border-collapse:collapse">' +
+    '<tr><td align="center" bgcolor="#421d28" style="padding:29px 18px 32px;color:#fff6e9;border-bottom:3px solid #c49a67">' +
+    '<p style="letter-spacing:.24em;margin:0;color:#ead1a6;font:600 13px Arial,sans-serif">SILKILINEN</p>' +
+    '<p aria-hidden="true" style="color:#e9c996;margin:13px 0 5px;font-size:20px;line-height:1">✦ &nbsp; ✧ &nbsp; ✦</p>' +
+    '<h1 style="font:normal 36px/1.1 Georgia,serif;margin:0 0 9px;color:#fff6e9">A little Christmas magic</h1>' +
+    '<p style="margin:0;color:#ead1a6;font:14px/1.4 Arial,sans-serif">Silk gifts for slow mornings and restful nights</p></td></tr>' +
+    '<tr><td bgcolor="#fffaf3" style="padding:25px 22px;color:#2a2218;font:15px/1.65 Arial,sans-serif">' +
+    emailParagraphs(body) + banner + cards + footer + '</td></tr></table></td></tr></table></body></html>';
+}
+
+function buildCampaignEmail(campaign, { to, jobId, offer, products = [] } = {}) {
+  const christmas = campaign.presentation === 'christmas';
+  function tracked(path, item) {
+    const url = new URL(siteUrl(path));
+    url.searchParams.set('utm_source', 'newsletter');
+    url.searchParams.set('utm_medium', 'email');
+    url.searchParams.set('utm_campaign', campaign.campaignKey);
+    if (item) url.searchParams.set('utm_content', item);
+    return url.href;
+  }
+  const shop = tracked(christmas ? '/shop?category=home' : '/shop');
+  const cards = products.map(item => ({ ...item, url: tracked('/product/' + encodeURIComponent(item.slug), item.slug) }));
+  const cardHtml = campaignCards(cards, christmas);
   const unsub = jobId
     ? (process.env.BACKEND_URL || 'https://silkilinen-production.up.railway.app') +
       '/api/campaign-unsubscribe?id=' + jobId + '&sig=' + signUnsub(String(jobId), 'campaign-email')
     : '#';
-  const offerLine = offer ? 'Use ' + offer.code + ' for ' + offer.value + '% off at checkout.' +
-    (offer.minOrderValue ? ' Minimum order €' + offer.minOrderValue.toFixed(2) + '.' : '') +
-    (offer.maxUsesPerCustomer === 1 && offer.redemptionType !== 'unlimited'
-      ? ' One use per customer.' : '') : '';
+  const offerTerms = offer ? (offer.minOrderValue ? ' Minimum order €' + offer.minOrderValue.toFixed(2) + '.' : '') +
+    (offer.maxUsesPerCustomer === 1 && offer.redemptionType !== 'unlimited' ? ' One use per customer.' : '') : '';
+  const offerLine = offer ? 'Use ' + offer.code + ' for ' + offer.value + '% off at checkout.' + offerTerms : '';
   const body = [campaign.body, offerLine].filter(Boolean).join('\n\n');
-  const footer = '<p style="margin:24px 0"><a href="' + esc(shop.href) +
-    '" style="display:inline-block;padding:12px 22px;background:#2a2218;color:#faf8f4;text-decoration:none">Shop SILKILINEN</a></p>' +
+  const footer = '<p style="margin:24px 0"><a href="' + esc(shop) +
+    '" style="display:inline-block;padding:12px 22px;background:' + (christmas ? '#702d38' : '#2a2218') +
+    ';color:#faf8f4;text-decoration:none;border-radius:3px">' +
+    (christmas ? 'Explore Christmas gifts' : 'Shop SILKILINEN') + '</a></p>' +
     '<p style="font-size:12px;color:#6b6358">' + esc(brandLocation()) + ' · ' + esc(supportEmail()) +
     '<br><a style="color:inherit" href="' + esc(unsub) + '">Unsubscribe from offers</a></p>';
-  const message = buildCustomEmail({ subject: campaign.subject, body }, to, footer);
-  return { ...message, text: body + '\n\nShop SILKILINEN: ' + shop.href +
-    '\nUnsubscribe from offers: ' + unsub + '\n' + supportEmail(), headers: marketingHeaders(jobId ? unsub : '') };
+  const message = christmas
+    ? { subject: campaign.subject, to, html: christmasCampaignHtml(campaign.body, offer, offerTerms, cardHtml, footer) }
+    : buildCustomEmail({ subject: campaign.subject, body }, to, cardHtml + footer);
+  const productLinks = cards.map(item => item.name + ': ' + item.url);
+  return { ...message, text: [body, ...productLinks, 'Shop SILKILINEN: ' + shop,
+    'Unsubscribe from offers: ' + unsub, supportEmail()].join('\n\n'), headers: marketingHeaders(jobId ? unsub : '') };
 }
 
 // Keep the original template builders independent from the transport. Previews

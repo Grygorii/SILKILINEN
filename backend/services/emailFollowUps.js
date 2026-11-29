@@ -127,7 +127,8 @@ async function sendCampaignJob(job, claim, now) {
 
   let response;
   try {
-    response = await deliver(buildCampaignEmail(draft, { to: job.recipient, jobId: job._id, offer }), 'campaign/' + job._id);
+    const products = await campaign.featuredProducts(draft.featuredProductIds, draft.presentation);
+    response = await deliver(buildCampaignEmail(draft, { to: job.recipient, jobId: job._id, offer, products }), 'campaign/' + job._id);
   } catch (err) {
     await EmailActivity.updateOne(claim, job.attempts < 4
       ? { $set: { dueAt: new Date(now.getTime() + (2 ** job.attempts) * 60_000) }, $unset: { leaseUntil: 1 } }

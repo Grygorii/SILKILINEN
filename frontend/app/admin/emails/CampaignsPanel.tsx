@@ -5,7 +5,8 @@ import { api } from '@/lib/api';
 import styles from './page.module.css';
 
 const endpoint = '/api/admin/email-campaigns';
-const blank = { name: '', subject: '', body: '', promoCode: '' };
+type Presentation = 'standard' | 'christmas';
+const blank = { name: '', subject: '', body: '', promoCode: '', presentation: 'standard' as Presentation, featuredProductIds: [] as string[] };
 const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 type Fields = typeof blank;
@@ -17,7 +18,7 @@ type Campaign = Fields & {
 type Overview = {
   campaigns: { _id: string; name: string; status: Status }[];
   notices: { _id: string; at: string; campaigns: string[]; readAt?: string }[];
-  unread: number; configured: boolean;
+  unread: number; configured: boolean; products: { _id: string; name: string }[];
 };
 
 export default function CampaignsPanel({ onActivity, onRead }: { onActivity: () => void; onRead: () => void }) {
@@ -48,7 +49,8 @@ export default function CampaignsPanel({ onActivity, onRead }: { onActivity: () 
     api.get<Campaign>(endpoint + '/' + selected, { signal: controller.signal }).then(value => {
       if (controller.signal.aborted) return;
       setDetail(value);
-      setDraft({ name: value.name, subject: value.subject, body: value.body, promoCode: value.promoCode || '' });
+      setDraft({ name: value.name, subject: value.subject, body: value.body, promoCode: value.promoCode || '',
+        presentation: value.presentation || 'standard', featuredProductIds: value.featuredProductIds || [] });
       setConfirming(false);
     }).catch(cause => { if (!controller.signal.aborted) setError(cause.message); });
     return () => controller.abort();
@@ -87,8 +89,11 @@ export default function CampaignsPanel({ onActivity, onRead }: { onActivity: () 
     }, 'Draft saved.');
   }
 
-  const preview = campaign?.preview.replace(/<head>/i, '<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">');
-  const dirty = campaign && Object.keys(blank).some(key => draft[key as keyof Fields] !== (campaign[key as keyof Fields] || ''));
+  const preview = campaign?.preview.replace(/<head>/i, '<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src https://res.cloudinary.com; style-src \'unsafe-inline\'">');
+  const dirty = campaign && (['name', 'subject', 'body', 'promoCode', 'presentation'] as const)
+    .some(key => draft[key] !== (campaign[key] || blank[key]));
+  const productsChanged = campaign && JSON.stringify(draft.featuredProductIds) !== JSON.stringify(campaign.featuredProductIds || []);
+  const unsaved = dirty || productsChanged;
 
   return <section className={styles.workspace} aria-labelledby="campaigns-heading">
     <div className={styles.sectionHeader}>
@@ -120,6 +125,24 @@ export default function CampaignsPanel({ onActivity, onRead }: { onActivity: () 
           <label>Subject<input value={draft.subject} maxLength={180} required onChange={e => setDraft({ ...draft, subject: e.target.value })} /></label>
           <label>Message<textarea rows={8} value={draft.body} maxLength={10000} required onChange={e => setDraft({ ...draft, body: e.target.value })} /></label>
           <label>Discount code<input value={draft.promoCode} maxLength={40} onChange={e => setDraft({ ...draft, promoCode: e.target.value })} /></label>
+          <label>Email design<select value={draft.presentation} onChange={e => setDraft({ ...draft, presentation: e.target.value as Presentation })}>
+            <option value="standard">Classic</option>
+            <option value="christmas">Christmas</option>
+          </select></label>
+          {[0, 1, 2].map(index => <label key={index}>Featured product {index + 1}
+            <select value={draft.featuredProductIds[index] || ''} disabled={index > draft.featuredProductIds.length}
+              onChange={event => {
+                const selected = event.target.value;
+                const next = [...draft.featuredProductIds];
+                if (selected) next[index] = selected;
+                else next.splice(index, 1);
+                setDraft({ ...draft, featuredProductIds: next });
+              }}>
+              <option value="">No product</option>
+              {(overview?.products || []).filter(item => !draft.featuredProductIds.includes(item._id) || draft.featuredProductIds[index] === item._id)
+                .map(item => <option key={item._id} value={item._id}>{item.name}</option>)}
+            </select>
+          </label>)}
           <button className={styles.secondary} disabled={busy} type="submit">Save draft</button>
         </form>}
         {campaign && <>
@@ -147,12 +170,12 @@ export default function CampaignsPanel({ onActivity, onRead }: { onActivity: () 
               <p>Queue this email for {campaign.eligible} {campaign.eligible === 1 ? 'recipient' : 'recipients'}?</p>
               <div className={styles.actions}>
                 <button className={styles.secondary} type="button" onClick={() => setConfirming(false)}>Cancel</button>
-                <button className={styles.primary} type="button" disabled={busy || !!dirty} onClick={() => void perform(
+                <button className={styles.primary} type="button" disabled={busy || !!unsaved} onClick={() => void perform(
                   () => api.post<void>(endpoint + '/' + campaign._id + '/launch', { confirmedCount: campaign.eligible, confirmedOffer: campaign.offerPercent ?? null }),
                   'Campaign queued. Delivery progress will appear here.',
                 )}>Confirm send</button>
               </div>
-            </div> : <button className={styles.primary} type="button" disabled={busy || !!dirty || !overview?.configured || !campaign.eligible || !campaign.offerValid}
+            </div> : <button className={styles.primary} type="button" disabled={busy || !!unsaved || !overview?.configured || !campaign.eligible || !campaign.offerValid}
               onClick={() => setConfirming(true)}>Review send</button>}
           </> : <div className={styles.actions}>
             <button className={styles.secondary} type="button" onClick={onActivity}>Send history</button>
@@ -166,7 +189,7 @@ export default function CampaignsPanel({ onActivity, onRead }: { onActivity: () 
       {campaign && <div className={styles.campaignPreview}>
         <h3>Email preview</h3>
         <p><strong>{campaign.subject}</strong></p>
-        {dirty && <p className={styles.campaignNote}>Save the draft to refresh the preview.</p>}
+        {unsaved && <p className={styles.campaignNote}>Save the draft to refresh the preview.</p>}
         <iframe title={campaign.name + ' email preview'} className={styles.previewFrame} sandbox="" referrerPolicy="no-referrer" srcDoc={preview} />
       </div>}
     </div>

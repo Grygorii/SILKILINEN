@@ -6,6 +6,8 @@ const schema = new mongoose.Schema({
   subject: { type: String, required: true },
   body: { type: String, required: true },
   promoCode: String,
+  presentation: { type: String, enum: ['standard', 'christmas'], default: 'standard' },
+  featuredProductIds: { type: [mongoose.Schema.Types.ObjectId], default: [] },
   promoValue: Number,
   audience: { type: [String], default: [] },
   status: { type: String, enum: ['draft', 'queued', 'paused'], default: 'draft' },
