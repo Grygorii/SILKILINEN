@@ -6,6 +6,7 @@ import AdminLayout from '@/components/AdminLayout';
 import { api } from '@/lib/api';
 import styles from './page.module.css';
 import CampaignsPanel from './CampaignsPanel';
+import InboxPanel from './InboxPanel';
 
 const endpoint = '/api/admin/emails';
 const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
@@ -208,7 +209,7 @@ function SendPanel({ template, onSent }: { template: Template; onSent: () => voi
 export default function AdminEmailsPage() {
   const [summary, setSummary] = useState<Summary>();
   const [rows, setRows] = useState<ActivityPage>();
-  const [view, setView] = useState<'processes' | 'activity' | 'campaigns'>('processes');
+  const [view, setView] = useState<'processes' | 'activity' | 'campaigns' | 'inbox'>('processes');
   const [process, setProcess] = useState('');
   const [days, setDays] = useState('30');
   const [key, setKey] = useState('');
@@ -314,9 +315,11 @@ export default function AdminEmailsPage() {
             <button type="button" aria-pressed={view === 'campaigns'} onClick={() => setView('campaigns')}>
               Campaigns{summary?.campaignUnread ? ' (' + summary.campaignUnread + ')' : ''}
             </button>
+            <button type="button" aria-pressed={view === 'inbox'} onClick={() => setView('inbox')}>Inbox</button>
             <button type="button" aria-pressed={view === 'activity'} onClick={() => setView('activity')}>Send history</button>
           </nav>
 
+          {view === 'inbox' && <InboxPanel />}
           {view === 'campaigns' && <CampaignsPanel onRead={() => setReload(n => n + 1)}
             onActivity={() => { setKey('marketing-campaign'); setPage(1); setView('activity'); }} />}
           {view === 'processes' && <section className={styles.workspace} aria-labelledby="email-process-title">

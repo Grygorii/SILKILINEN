@@ -211,3 +211,29 @@
 .campaignNotices { margin-top: 22px; }
 .campaignNotices summary { cursor: pointer; }
 @media (max-width: 800px) { .campaignGrid { grid-template-columns: minmax(0, 1fr); } }
+
+.inboxGrid { display: grid; grid-template-columns: minmax(218px, 1fr) minmax(0, 2fr); gap: 18px; align-items: start; }
+.inboxList { display: grid; gap: 6px; min-width: 0; }
+.inboxRow {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px;
+  padding: 11px; min-width: 0; text-align: left; color: var(--admin-ink);
+  background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: 5px;
+  font: inherit; font-size: 12px; cursor: pointer; overflow-wrap: anywhere;
+}
+.inboxRow strong, .inboxRow > span:first-of-type { grid-column: 1 / -1; }
+.inboxRow time, .inboxRow span, .inboxMessage time { color: var(--admin-ink-muted); font-size: 11px; }
+.inboxRow:hover, .inboxRow[aria-pressed='true'] { background: var(--email-wash); border-color: #c9b495; }
+.inboxThread { min-width: 0; overflow-wrap: anywhere; }
+.inboxThreadHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px; margin-bottom: 12px; }
+.inboxThreadHeader h3 { margin: 0; font: 22px/1.3 Georgia, serif; }
+.inboxActions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; }
+.inboxMessage { padding: 13px; margin: 0 0 10px; border: 1px solid var(--admin-line); border-radius: 5px; }
+.inboxMessage header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 13px; align-items: baseline; }
+.inboxMessage .muted { margin: 6px 0 0; }
+.inboxBody { font-size: 14px; white-space: pre-wrap; line-height: 1.55; margin: 12px 0; }
+.inboxBody pre { white-space: pre-wrap; }
+@media (max-width: 760px) {
+  .inboxGrid { grid-template-columns: minmax(0, 1fr); }
+  .inboxList { max-height: 270px; overflow-y: auto; }
+  .tabs { flex-wrap: wrap; column-gap: 15px; row-gap: 0; }
+}

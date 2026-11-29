@@ -260,6 +260,7 @@ app.use('/api/admin/customers', adminCustomersRouter);
 app.use('/api/admin/wishlist', require('./routes/adminWishlist'));
 app.use('/api/admin/emails', require('./routes/adminEmails'));
 app.use('/api/admin/email-campaigns', require('./routes/adminEmailCampaigns'));
+app.use('/api/admin/email-inbox', require('./routes/adminEmailInbox'));
 app.use('/api/campaign-unsubscribe', require('./routes/campaignUnsubscribe'));
 app.use('/api/journal', journalRouter);
 app.use('/api/admin/journal', adminJournalRouter);
