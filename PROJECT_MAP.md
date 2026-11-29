@@ -105,7 +105,7 @@ or change an invariant, update the relevant line here in the same commit.
   success.
   Notable: `seedProductReviews.js --reset` (panties-focused, fresh dates), `seedLibrary.js`.
 - **services/** — business logic + the AI agents above.
-- **Email admin** (/admin/emails, /api/admin/emails): email.js renders and emailDelivery.js gates and records outbound Resend sends. EmailTemplate stores pause states and custom drafts. EmailActivity holds recipients, outcomes and delayed order follow-ups. emailFollowUps.js claims due jobs atomically and revalidates the order before delivery.
+- **Email admin** (/admin/emails, /api/admin/emails): email.js renders and emailDelivery.js gates and records outbound Resend sends. EmailTemplate stores pause states and custom drafts. EmailActivity holds recipients, outcomes and delayed order follow-ups. emailFollowUps.js claims due jobs atomically and revalidates orders and campaign recipients before delivery. The Campaigns tab uses EmailCampaign drafts with keyed audience hashes, current subscriber consent and the existing EmailActivity/Resend queue. Signed POST unsubscribes remove audience membership, suppress future imports and create a Campaigns notification.
 
 ## Frontend layout
 - **app/(shop)/** — storefront. `layout.tsx` mounts InlineEditProvider + SiteBreadcrumbs +

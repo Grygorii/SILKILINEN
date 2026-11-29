@@ -68,7 +68,8 @@ router.get('/', async (req, res) => {
     ...settings.filter(value => value.kind === 'custom').map(({ key, kind, name, process, enabled, wasEnabled, subject, body, trigger, delayHours }) =>
       ({ key, kind, name, process, enabled, wasEnabled, subject, body, trigger, delayHours })),
   ].map(template => ({ ...template, counts: counts.get(template.key) || { sent: 0, failed: 0, scheduled: 0 } }));
-  res.json({ templates, configured: Boolean(process.env.RESEND_API_KEY) });
+  const campaignUnread = await require('../models/MarketingOptOut').countDocuments({ 'campaigns.0': { $exists: true }, readAt: null });
+  res.json({ templates, campaignCounts: counts.get('marketing-campaign'), campaignUnread, configured: Boolean(process.env.RESEND_API_KEY) });
 });
 
 router.get('/activity', async (req, res) => {

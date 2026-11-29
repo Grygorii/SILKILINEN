@@ -834,7 +834,7 @@ function buildBackupAlert(err, to, occurredAt = new Date()) {
   };
 }
 
-function buildCustomEmail({ subject, body }, to) {
+function buildCustomEmail({ subject, body }, to, footer = '') {
   const paragraphs = body.split(/\r?\n\s*\r?\n/).map(paragraph =>
     '<p style="margin:0 0 18px">' + esc(paragraph).replace(/\r?\n/g, '<br>') + '</p>'
   ).join('');
@@ -846,9 +846,30 @@ function buildCustomEmail({ subject, body }, to) {
       '<body style="margin:0;padding:28px 16px;background:#f0ede8"><table role="presentation" width="100%"><tr><td align="center">' +
       '<table role="presentation" width="100%" style="max-width:560px;border-collapse:collapse"><tr><td style="padding:28px;background:#1a1916;color:#faf8f4;text-align:center;font:22px Georgia,serif;letter-spacing:5px">SILKILINEN</td></tr>' +
       '<tr><td style="padding:36px;background:#faf8f4;color:#2a2218;font:15px/1.7 Arial,sans-serif">' + paragraphs +
-      '<p style="margin:28px 0 0;font-size:12px">SILKILINEN</p>' +
+      footer + '<p style="margin:28px 0 0;font-size:12px">SILKILINEN</p>' +
       '</td></tr></table></td></tr></table></body></html>',
   };
+}
+
+function buildCampaignEmail(campaign, { to, jobId, offer } = {}) {
+  const shop = new URL(siteUrl('/shop'));
+  shop.search = new URLSearchParams({ utm_source: 'newsletter', utm_medium: 'email', utm_campaign: campaign.campaignKey });
+  const unsub = jobId
+    ? (process.env.BACKEND_URL || 'https://silkilinen-production.up.railway.app') +
+      '/api/campaign-unsubscribe?id=' + jobId + '&sig=' + signUnsub(String(jobId), 'campaign-email')
+    : '#';
+  const offerLine = offer ? 'Use ' + offer.code + ' for ' + offer.value + '% off at checkout.' +
+    (offer.minOrderValue ? ' Minimum order €' + offer.minOrderValue.toFixed(2) + '.' : '') +
+    (offer.maxUsesPerCustomer === 1 && offer.redemptionType !== 'unlimited'
+      ? ' One use per customer.' : '') : '';
+  const body = [campaign.body, offerLine].filter(Boolean).join('\n\n');
+  const footer = '<p style="margin:24px 0"><a href="' + esc(shop.href) +
+    '" style="display:inline-block;padding:12px 22px;background:#2a2218;color:#faf8f4;text-decoration:none">Shop SILKILINEN</a></p>' +
+    '<p style="font-size:12px;color:#6b6358">' + esc(brandLocation()) + ' · ' + esc(supportEmail()) +
+    '<br><a style="color:inherit" href="' + esc(unsub) + '">Unsubscribe from offers</a></p>';
+  const message = buildCustomEmail({ subject: campaign.subject, body }, to, footer);
+  return { ...message, text: body + '\n\nShop SILKILINEN: ' + shop.href +
+    '\nUnsubscribe from offers: ' + unsub + '\n' + supportEmail(), headers: marketingHeaders(jobId ? unsub : '') };
 }
 
 // Keep the original template builders independent from the transport. Previews
@@ -930,6 +951,7 @@ async function sendBackupFailure(err, recipient) {
 }
 
 module.exports = {
+  buildCampaignEmail,
   buildCustomEmail, buildSilkCare, getBuiltInPreview, sendBackupFailure, sendBackInStock, sendOrderConfirmation,
   sendAdminOrderNotification, sendMagicLink, sendWelcome, sendNewsletterWelcome, sendProcessingEmail,
   sendShippedEmail, sendCancelledEmail, sendDropAHint, sendCartRecoveryEmail, sendSavedBasket, sendWinbackReminder,

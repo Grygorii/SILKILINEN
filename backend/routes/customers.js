@@ -164,6 +164,7 @@ router.put('/me', requireCustomer, async function(req, res) {
         { $or: [{ customerId: customer._id }, { email: customer.email }] },
         { $set: { isUnsubscribed: true } },
       );
+      await require('../services/emailCampaigns').suppressCampaignEmail(customer.email);
     }
     res.json(safeCustomer(customer));
   } catch (err) {
@@ -306,6 +307,7 @@ async function unsubscribeCustomer(req, res) {
         { $or: [{ customerId: customer._id }, { email: customer.email }] },
         { $set: { isUnsubscribed: true } },
       );
+      await require('../services/emailCampaigns').suppressCampaignEmail(customer.email);
     }
 
     // RFC 8058 one-click unsubscribe requests are provider POSTs, not browser

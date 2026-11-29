@@ -160,6 +160,7 @@ router.put('/:id', async (req, res) => {
         { $or: [{ customerId: customer._id }, { email: customer.email }] },
         { $set: { isUnsubscribed: true } },
       );
+      await require('../services/emailCampaigns').suppressCampaignEmail(customer.email);
     }
     res.json(adminCustomerView(customer));
   } catch (err) {

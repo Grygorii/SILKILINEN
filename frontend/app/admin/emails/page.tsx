@@ -5,6 +5,7 @@ import { ArrowRight, Eye, Mail, Pause, Play, Plus, X } from 'lucide-react';
 import AdminLayout from '@/components/AdminLayout';
 import { api } from '@/lib/api';
 import styles from './page.module.css';
+import CampaignsPanel from './CampaignsPanel';
 
 const endpoint = '/api/admin/emails';
 const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
@@ -16,7 +17,7 @@ type Template = {
   key: string; kind: 'built-in' | 'custom'; enabled: boolean; name: string; process: string; counts: Counts;
   timing?: string; order?: number; followUp?: boolean; pauseImpact?: string; wasEnabled?: boolean;
 } & Partial<Pick<Fields, 'subject' | 'body' | 'trigger' | 'delayHours'>>;
-type Summary = { templates: Template[]; configured: boolean };
+type Summary = { templates: Template[]; configured: boolean; campaignCounts?: Counts; campaignUnread?: number };
 type Preview = { subject: string; html?: string; text?: string };
 type Activity = {
   _id: string; key: string; process: string; recipient?: string; subject: string; occurredAt: string; dueAt?: string;
@@ -207,7 +208,7 @@ function SendPanel({ template, onSent }: { template: Template; onSent: () => voi
 export default function AdminEmailsPage() {
   const [summary, setSummary] = useState<Summary>();
   const [rows, setRows] = useState<ActivityPage>();
-  const [view, setView] = useState<'processes' | 'activity'>('processes');
+  const [view, setView] = useState<'processes' | 'activity' | 'campaigns'>('processes');
   const [process, setProcess] = useState('');
   const [days, setDays] = useState('30');
   const [key, setKey] = useState('');
@@ -246,7 +247,7 @@ export default function AdminEmailsPage() {
   const steps = sequence(templates.filter(template => template.process === activeProcess));
   const totals = templates.reduce((sum, { counts }) => ({
     sent: sum.sent + counts.sent, failed: sum.failed + counts.failed, scheduled: sum.scheduled + counts.scheduled,
-  }), { sent: 0, failed: 0, scheduled: 0 });
+  }), summary?.campaignCounts || { sent: 0, failed: 0, scheduled: 0 });
   const selected = panel && panel.mode !== 'new' ? templates.find(template => template.key === panel.key) : undefined;
 
   function openActivity(templateKey = '', activityStatus = '') {
@@ -310,9 +311,14 @@ export default function AdminEmailsPage() {
 
           <nav className={styles.tabs} aria-label="Email views">
             <button type="button" aria-pressed={view === 'processes'} onClick={() => setView('processes')}>Processes</button>
+            <button type="button" aria-pressed={view === 'campaigns'} onClick={() => setView('campaigns')}>
+              Campaigns{summary?.campaignUnread ? ' (' + summary.campaignUnread + ')' : ''}
+            </button>
             <button type="button" aria-pressed={view === 'activity'} onClick={() => setView('activity')}>Send history</button>
           </nav>
 
+          {view === 'campaigns' && <CampaignsPanel onRead={() => setReload(n => n + 1)}
+            onActivity={() => { setKey('marketing-campaign'); setPage(1); setView('activity'); }} />}
           {view === 'processes' && <section className={styles.workspace} aria-labelledby="email-process-title">
             <div className={styles.processPicker} aria-label="Email processes">
               {processes.map(name => <button type="button" key={name} aria-pressed={name === activeProcess} onClick={() => setProcess(name)}>{name}</button>)}
@@ -347,6 +353,7 @@ export default function AdminEmailsPage() {
             <div className={styles.sectionHeader}><div><h2 id="email-history-title">Send history</h2><p>Recipient, subject, and status for every recorded email.</p></div></div>
             <div className={styles.filters}>
               <label>Email type<select value={key} onChange={e => { setKey(e.target.value); setPage(1); }}><option value="">All emails</option>
+                <option value="marketing-campaign">Campaigns</option>
                 {templates.map(template => <option key={template.key} value={template.key}>{template.name}</option>)}
               </select></label>
               <label>Status<select value={status} onChange={e => { setStatus(e.target.value); setPage(1); }}><option value="">All statuses</option>

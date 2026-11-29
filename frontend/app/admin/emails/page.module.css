@@ -201,3 +201,13 @@
   .templateName svg { display: none; }
   .previewDetails { flex-wrap: wrap; gap: 8px; }
 }
+
+.campaignGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(18px, 4vw, 42px); }
+.campaignGrid h3 { margin: 18px 0 8px; font: 20px Georgia, serif; }
+.campaignGrid .notice { margin-top: 14px; }
+.campaignCounts { margin: 0 0 14px; font-size: 14px; }
+.campaignNote, .campaignNotices { font-size: 13px; color: var(--admin-ink-muted); }
+.campaignPreview .previewFrame { height: 440px; }
+.campaignNotices { margin-top: 22px; }
+.campaignNotices summary { cursor: pointer; }
+@media (max-width: 800px) { .campaignGrid { grid-template-columns: minmax(0, 1fr); } }

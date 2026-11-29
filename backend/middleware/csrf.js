@@ -33,7 +33,7 @@ function isExempt(req) {
   // RFC 8058 one-click unsubscribe comes from a mailbox provider, which cannot
   // add our custom header. The customer route verifies its signed URL and does
   // not rely on a browser session; keep this exception exact and POST-only.
-  if (req.method === 'POST' && req.path === '/api/customers/unsubscribe') return true;
+  if (req.method === 'POST' && ['/api/customers/unsubscribe', '/api/campaign-unsubscribe'].includes(req.path)) return true;
   if (EXEMPT_PATHS.has(req.path)) return true;
   for (const prefix of EXEMPT_PREFIXES) {
     if (req.path.startsWith(prefix)) return true;

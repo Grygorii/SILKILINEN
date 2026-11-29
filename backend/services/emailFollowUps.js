@@ -1,7 +1,10 @@
 const EmailActivity = require('../models/EmailActivity');
 const EmailTemplate = require('../models/EmailTemplate');
 const Order = require('../models/Order');
-const { buildCustomEmail, buildSilkCare } = require('./email');
+const EmailCampaign = require('../models/EmailCampaign');
+const campaign = require('./emailCampaigns');
+const { validateDiscount } = require('./discounts');
+const { buildCustomEmail, buildSilkCare, buildCampaignEmail } = require('./email');
 const { deliver, isEmailPaused } = require('./emailDelivery');
 const { SILK_CARE } = require('./emailCatalog');
 const { SHIPMENT_STATUSES } = require('../utils/orderStates');
@@ -25,13 +28,16 @@ async function processEmailFollowUps(now = new Date()) {
   );
   const enabled = await EmailTemplate.distinct('key', { kind: 'custom', enabled: true });
   if (!(await isEmailPaused(SILK_CARE.key))) enabled.push(SILK_CARE.key);
-  if (!enabled.length) return 0;
+  const campaignIds = await EmailCampaign.distinct('_id', { status: 'queued' });
+  if (!enabled.length && !campaignIds.length) return 0;
 
   let sent = 0;
   for (let i = 0; i < 30; i++) {
     const leaseUntil = new Date(Math.max(now.getTime(), Date.now()) + LEASE_MS);
     const job = await EmailActivity.findOneAndUpdate(
-      { status: 'scheduled', key: { $in: enabled }, dueAt: { $lte: now }, ...free },
+      { status: 'scheduled', dueAt: { $lte: now }, $and: [free, {
+        $or: [{ key: { $in: enabled } }, { key: campaign.KEY, campaignId: { $in: campaignIds } }],
+      }] },
       [{ $set: {
         leaseUntil,
         firstAttemptAt: { $ifNull: ['$firstAttemptAt', now] },
@@ -42,6 +48,10 @@ async function processEmailFollowUps(now = new Date()) {
     if (!job) break;
 
     const claim = { _id: job._id, leaseUntil, status: 'scheduled' };
+    if (job.key === campaign.KEY) {
+      sent += await sendCampaignJob(job, claim, now);
+      continue;
+    }
     const care = job.key === SILK_CARE.key;
     const enabledNow = care ? !(await isEmailPaused(job.key)) : await EmailTemplate.exists({ key: job.key, enabled: true });
     if (!enabledNow) {
@@ -88,6 +98,48 @@ async function processEmailFollowUps(now = new Date()) {
     sent += saved.modifiedCount;
   }
   return sent;
+}
+
+async function sendCampaignJob(job, claim, now) {
+  const draft = await EmailCampaign.findOne({ _id: job.campaignId, status: 'queued' }).lean();
+  const release = () => EmailActivity.updateOne(claim, {
+    $unset: { leaseUntil: 1, ...(job.attempts === 1 ? { firstAttemptAt: 1 } : {}) }, $inc: { attempts: -1 },
+  });
+  if (!draft) {
+    await release();
+    return 0;
+  }
+  const offer = await campaign.getOffer(draft.promoCode);
+  const validOffer = !draft.promoCode || (offer?.value === draft.promoValue && offer && (await validateDiscount(
+    draft.promoCode, Math.max(100, offer.minOrderValue || 0), job.recipient,
+  )).valid);
+  if (!validOffer || !(await campaign.stillEligible(job.recipient))) {
+    await EmailActivity.updateOne(claim, {
+      $set: { status: 'cancelled', failure: validOffer ? 'marketing_permission_withdrawn' : 'offer_unavailable', occurredAt: now },
+      $unset: { leaseUntil: 1, ...(validOffer ? { recipient: 1 } : {}) },
+    });
+    return 0;
+  }
+  if (!(await EmailActivity.exists(claim)) || !(await EmailCampaign.exists({ _id: draft._id, status: 'queued' }))) {
+    await release();
+    return 0;
+  }
+
+  let response;
+  try {
+    response = await deliver(buildCampaignEmail(draft, { to: job.recipient, jobId: job._id, offer }), 'campaign/' + job._id);
+  } catch (err) {
+    await EmailActivity.updateOne(claim, job.attempts < 4
+      ? { $set: { dueAt: new Date(now.getTime() + (2 ** job.attempts) * 60_000) }, $unset: { leaseUntil: 1 } }
+      : { $set: { status: 'failed', failure: err.code || 'send_failed', occurredAt: new Date() }, $unset: { leaseUntil: 1 } });
+    return 0;
+  }
+  // Resend acceptance is recorded even if an unsubscribe raced the provider request.
+  const result = await EmailActivity.updateOne({ _id: job._id, status: { $in: ['scheduled', 'cancelled'] } }, {
+    $set: { status: 'sent', providerId: response.id, occurredAt: new Date() },
+    $unset: { leaseUntil: 1, failure: 1 },
+  });
+  return result.modifiedCount;
 }
 
 module.exports = { processEmailFollowUps };

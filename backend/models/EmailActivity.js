@@ -10,6 +10,8 @@ const schema = new mongoose.Schema({
   providerId: String,
   failure: String,
   orderId: mongoose.Schema.Types.ObjectId,
+  campaignId: mongoose.Schema.Types.ObjectId,
+  recipientDigest: { type: String, select: false },
   trigger: String,
   body: { type: String, select: false },
   sender: { type: String, select: false },
@@ -23,6 +25,8 @@ schema.index({ occurredAt: -1, _id: -1 });
 schema.index({ key: 1, occurredAt: -1, _id: -1 });
 schema.index({ status: 1, dueAt: 1 });
 schema.index({ recipient: 1, occurredAt: -1 });
+schema.index({ campaignId: 1, status: 1 });
+schema.index({ recipientDigest: 1 }, { sparse: true });
 schema.index({ providerId: 1 }, { unique: true, sparse: true });
 schema.index({ key: 1, orderId: 1, trigger: 1 }, {
   unique: true,

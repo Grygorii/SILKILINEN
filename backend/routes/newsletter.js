@@ -90,6 +90,7 @@ router.get('/unsubscribe/:token', async function(req, res) {
       { $set: { marketingConsent: false } },
     );
     await Newsletter.updateOne({ _id: record._id }, { $set: { isUnsubscribed: true } });
+    await require('../services/emailCampaigns').suppressCampaignEmail(record.email);
     res.redirect(`${FRONTEND}/unsubscribe?status=success`);
   } catch (err) {
     res.redirect(`${FRONTEND}/unsubscribe?status=error`);
