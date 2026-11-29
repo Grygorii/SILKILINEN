@@ -184,6 +184,7 @@
 .buyingNotes a {
   display: inline-block;
   margin-top: 4px;
+  color: var(--dark);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
