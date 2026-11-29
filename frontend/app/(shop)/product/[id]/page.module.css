@@ -155,6 +155,39 @@
   gap: 10px;
 }
 
+.priceWithNotes {
+  margin-bottom: 8px;
+}
+
+.buyingNotes {
+  margin-bottom: var(--s-5);
+  color: var(--dark);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.buyingNotes p {
+  margin: 0;
+}
+
+.buyingNotes .deliveryHeading {
+  margin-top: 8px;
+  font-weight: 500;
+}
+
+.deliveryMethods {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.buyingNotes a {
+  display: inline-block;
+  margin-top: 4px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 
 .priceSale {
   text-decoration: line-through;

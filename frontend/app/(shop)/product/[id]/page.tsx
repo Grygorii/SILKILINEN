@@ -27,8 +27,17 @@ import { getLocale, apiLocaleQuery, hreflangAlternates, localeUrl, localeHref, t
 import { productHref, productPath } from '@/lib/urls';
 import { brand } from '@/lib/brand';
 import { getDictionary } from '@/lib/dictionaries';
+import { basketCopy } from '@/lib/basketCopy';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
+
+const champagneBriefsCopy = {
+  en: { included: 'Includes one pair of briefs. Bra shown for styling.', delivery: 'Delivery to Ireland', rates: 'All delivery rates' },
+  de: { included: 'Enthält einen Slip. Der abgebildete BH dient dem Styling.', delivery: 'Lieferung nach Irland', rates: 'Alle Versandkosten' },
+  fr: { included: 'Comprend une culotte. Le soutien-gorge est présenté pour le style.', delivery: 'Livraison en Irlande', rates: 'Tous les tarifs de livraison' },
+  it: { included: 'Include uno slip. Il reggiseno è mostrato a scopo illustrativo.', delivery: 'Consegna in Irlanda', rates: 'Tutti i costi di consegna' },
+  es: { included: 'Incluye una braguita. El sujetador se muestra como complemento.', delivery: 'Envío a Irlanda', rates: 'Todas las tarifas de envío' },
+};
 
 async function getProduct(id: string, locale: PageLocale = 'en') {
   const q = apiLocaleQuery(locale);
@@ -166,6 +175,8 @@ export default async function ProductPage({ params, searchParams }: {
     getShippingPolicy(),
   ]);
   const shippingDetails = shippingDetailsFor(Number(product.price) || 0, shippingPolicy);
+  const buyingNotes = product.slug === 'silk-bikini-briefs-in-bare-champagne' ? champagneBriefsCopy[locale] : null;
+  const irelandMethods = buyingNotes ? shippingPolicy?.destinations.find(row => row.country === 'IE')?.methods ?? [] : [];
 
   const total = product.totalStock ?? product.stockLevel ?? null;
   const outOfStock = total === 0;
@@ -363,12 +374,38 @@ export default async function ProductPage({ params, searchParams }: {
 
               <QualityMarks composition={product.materialComposition} momme={product.momme} locale={locale} />
 
-              <p className={styles.price}>
+              <p className={buyingNotes ? `${styles.price} ${styles.priceWithNotes}` : styles.price}>
                 <Price eur={Number(product.price)} className={product.compareAtPrice && product.compareAtPrice > product.price ? styles.priceSale : ''} />
                 {product.compareAtPrice && product.compareAtPrice > product.price && (
                   <Price eur={Number(product.compareAtPrice)} className={styles.priceCompare} />
                 )}
               </p>
+
+              {buyingNotes && (
+                <div className={styles.buyingNotes}>
+                  <p>{buyingNotes.included}</p>
+                  {irelandMethods.length > 0 && (
+                    <>
+                      <p className={styles.deliveryHeading}>{buyingNotes.delivery}</p>
+                      <ul className={styles.deliveryMethods}>
+                        {irelandMethods.map(method => {
+                          const free = method.cost === 0 || (method.freeThreshold !== null && Number(product.price) >= method.freeThreshold);
+                          const estimate = method.deliveryMin === method.deliveryMax
+                            ? method.deliveryMin
+                            : `${method.deliveryMin}–${method.deliveryMax}`;
+                          return (
+                            <li key={method.id}>
+                              {method.label} · {free ? basketCopy[locale].free : <Price eur={method.cost} />}
+                              {' · '}{estimate} {estimate === 1 ? basketCopy[locale].day : basketCopy[locale].days}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </>
+                  )}
+                  <a href={localeHref(locale, '/shipping')}>{buyingNotes.rates}</a>
+                </div>
+              )}
 
               <ProductOptions
                 fitNote={product.fitNote}
