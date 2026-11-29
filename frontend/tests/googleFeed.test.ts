@@ -23,7 +23,7 @@ describe('Google Merchant product feed', () => {
     const xml = await res.text();
     const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(match => match[1]);
     expect(res.status).toBe(200);
-    expect(fetch).toHaveBeenCalledWith('https://api.example/api/products?full=true', expect.anything());
+    expect(fetch).toHaveBeenCalledWith('https://api.example/api/products?full=true', expect.objectContaining({ cache: 'no-store' }));
     expect(items).toHaveLength(4);
     expect(items.find(item => item.includes('<g:id>first-ab</g:id>'))).toContain('<g:availability>out_of_stock</g:availability>');
     expect(items.find(item => item.includes('<g:id>first</g:id>'))).toContain('/product/copper-robe?variant=aa');

@@ -772,7 +772,7 @@ into several files, then drifting. Each fix is the same shape: one owner + a gua
   — a channel that INGESTS the catalogue must never be handed a robots directive.
   `tests/apiNoindex.test.js` pins all four points, including the Allow.
   (The Google Merchant feed is the other one: `frontend/app/feed/google.xml`, on www.)
-  Merchant reads the full product projection for per-size stock and descriptions. The first variant retains the existing product feed ID. Added variants use scoped IDs and a `?variant=` link that preselects the size on the product page.
+  Merchant reads the full product projection for per-size stock and descriptions. The first variant retains the existing product feed ID. Added variants use scoped IDs and a `?variant=` link that preselects the size on the product page. Feed regeneration reads the current catalogue while the CDN caches the resulting XML.
 - **Sitelinks searchbox target — `app/layout.tsx`.** The WebSite JSON-LD offered Google
   `/shop?search={search_term_string}`; the shop has always read **`?q=`**. Every searcher
   Google sent through that box would have landed on the unfiltered catalogue with the

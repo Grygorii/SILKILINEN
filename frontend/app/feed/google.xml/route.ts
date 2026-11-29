@@ -134,7 +134,9 @@ async function getProducts(): Promise<Product[]> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     const res = await fetch(`${API}/api/products?full=true`, {
-      next: { revalidate: 600 },
+      // The CDN caches the final XML. Read fresh catalogue data whenever the
+      // feed regenerates so a stale upstream response cannot reset its TTL.
+      cache: 'no-store',
       signal: controller.signal,
     });
     clearTimeout(timer);
