@@ -194,22 +194,9 @@ img {
   --cookie-bar-h: 0px;
   --sticky-buy-h: 0px;
 
-  /* ── Contact bubble footprint — ONE owner ─────────────────────────────
-     The two above describe FIXED BARS, which span the width, so page content
-     clears them simply by ending above the fold. The contact bubble is the
-     other shape: a fixed CORNER, which sits over whatever the page itself has
-     put in that corner. Only one thing ever does — the mobile hero, which
-     bottom-aligns its CTA — and it had no way to know how tall the bubble is.
-     So the size and its inset are declared here and read by both: the widget
-     positions itself from them, the hero clears itself by their sum.
-     Never write 28px or 46px into either file again.
-     Deliberately does NOT fold in --cookie-bar-h / --sticky-buy-h: a custom
-     property that references another is substituted where it is DECLARED, so a
-     token defined here would freeze those at their :root values and miss the
-     body-level override entirely. Callers add them at the point of use. */
+  /* Fixed contact button size and edge spacing. */
   --contact-widget-inset: 28px;
   --contact-widget-size: 46px;
-  --contact-widget-h: calc(var(--contact-widget-inset) + var(--contact-widget-size));
 }
 
 :root[data-cookie-banner='true'] { --cookie-bar-h: 68px; }
@@ -251,22 +238,15 @@ body {
   padding-top: 0;
 }
 
-/* Fixed-header clearance — ONE owner.
-   The offset was three hardcoded totals (120/114/106px) that silently baked in
-   the announcement bar's height. The bar is now conditional: when the CMS is
-   unreachable it is not rendered at all, and those totals would have left a
-   dead gap at the top of every page. Split into its two parts so the bar's
-   contribution can go to zero. `data-bar="off"` is set by the layout that
-   knows whether the bar rendered. */
+/* Keep the initial layout in sync with the masthead. The measured value
+   accounts for wrapping and larger text after the announcement renders. */
 :root {
-  --announcement-h: 38px;
-  --nav-h: 82px;
+  --announcement-min-h: 32px;
+  --announcement-h: var(--measured-announcement-h, var(--announcement-min-h));
+  --nav-h: 76px;
 }
 @media (max-width: 767px) {
-  :root { --announcement-h: 38px; --nav-h: 76px; }
-}
-@media (max-width: 600px) {
-  :root { --announcement-h: 30px; --nav-h: 76px; }
+  :root { --announcement-min-h: 30px; --nav-h: 58px; }
 }
 
 .shopContent {

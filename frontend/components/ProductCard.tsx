@@ -14,7 +14,7 @@ import { cardColour } from '@/lib/productColour';
 import Price from './Price';
 import styles from './ProductCard.module.css';
 
-type ProductImageData = { url: string; isPrimary?: boolean; alt?: string; order?: number };
+type ProductImageData = { url: string; slot?: string; isPrimary?: boolean; alt?: string; order?: number };
 
 export type ProductCardData = {
   _id: string;

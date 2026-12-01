@@ -1,0 +1,76 @@
+.sample {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  background: var(--color-surface-warm);
+  color: var(--color-ink);
+  text-align: left;
+  cursor: zoom-in;
+}
+.sample img { object-fit: cover; object-position: 64% 51%; transition: transform .4s ease; }
+.sample:focus-visible { outline-offset: -5px; z-index: 1; }
+.tab {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55em;
+  min-height: 44px;
+  padding: .55rem .85rem;
+  background: var(--color-bg);
+  white-space: nowrap;
+  font: 400 .9375rem/1.1 var(--font-jost), sans-serif;
+}
+@media (hover: hover) { .sample:hover img { transform: scale(1.035); } }
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  width: min(940px, 94vw);
+  max-width: 100%;
+  max-height: 92svh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--color-ink);
+  background: var(--color-bg);
+}
+.dialog::backdrop { background: rgb(25 24 22 / .75); }
+:global(body):has(.dialog[open]) { overflow: hidden; }
+.sheet { position: relative; display: grid; grid-template-columns: 1.1fr 1fr; overflow: hidden; }
+.art { position: relative; min-height: 445px; background: var(--color-surface); }
+.art img { object-fit: contain; }
+.notes { padding: clamp(2.25rem, 4vw, 4rem); }
+.notes h2 { font: 400 clamp(2.5rem, 4.4vw, 4rem)/1 var(--font-cormorant), Georgia, serif; letter-spacing: -.042em; }
+.intro { margin-block: 1rem 1.5rem; }
+.notes dt { font: italic 400 1.5rem/1.25 var(--font-eb-garamond), Georgia, serif; }
+.notes dd { margin: .2rem 0 1rem; }
+.notes dd:last-child { margin-bottom: 0; }
+.notes dd, .intro { font-size: 1rem; line-height: 1.45; }
+.close {
+  position: absolute;
+  top: .5rem;
+  right: .5rem;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: var(--color-bg);
+  color: inherit;
+  cursor: pointer;
+}
+@media (max-width: 700px) {
+  .tab { gap: .25rem; font-size: .8125rem; bottom: .55rem; padding: .35rem; min-height: 36px; }
+  .tab svg { width: 13px; }
+  .dialog { max-height: 90svh; }
+  .sheet { grid-template-columns: 1fr; }
+  .art { min-height: 0; height: min(42svh, 390px); }
+  .notes { padding: 1.5rem; }
+}
+@media (max-width: 380px) { .tab svg { display: none; } }

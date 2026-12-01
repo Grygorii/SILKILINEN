@@ -28,22 +28,8 @@ describe('floating cart suppression', () => {
   });
 });
 
-// ── Bottom-edge clearance tokens ──────────────────────────────────────────
-//
-// globals.css declares the bottom edge's clearance contract: a fixed element
-// down there publishes its height, and everything else reads it. The contract
-// has failed twice in the same way, and neither failure was visible in a diff.
-//
-//   --sticky-buy-h  was declared, the body flag that drives it was set, and no
-//                   stylesheet ever read it. The bubble sat on the buy bar for
-//                   as long as the buy bar existed.
-//   --contact-widget-h did not exist at all, so the mobile hero cleared the
-//                   contact bubble with a hand-measured 56px — which is 18px
-//                   short of the bubble's actual 74px footprint, so the bubble
-//                   covered the corner of "Explore the collection".
-//
-// Both are the same bug: a declared token with no reader is indistinguishable
-// from a token that works. This asserts the other half of every contract.
+// When fixed shopping and consent bars appear, other bottom-edge controls
+// must read their published heights to avoid covering purchase actions.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -69,10 +55,8 @@ describe('bottom-edge clearance tokens', () => {
   const declared = [...globals.matchAll(/^\s*(--[a-z-]+-(?:bar|buy|widget)-h)\s*:/gm)]
     .map(m => m[1]);
 
-  it('publishes the three known clearance tokens', () => {
-    expect(new Set(declared)).toEqual(
-      new Set(['--cookie-bar-h', '--sticky-buy-h', '--contact-widget-h']),
-    );
+  it('publishes the consent and sticky purchase bar heights', () => {
+    expect(declared).toEqual(expect.arrayContaining(['--cookie-bar-h', '--sticky-buy-h']));
   });
 
   it('has a reader outside globals.css for every one of them', () => {
@@ -82,41 +66,28 @@ describe('bottom-edge clearance tokens', () => {
   });
 
   it('keeps the contact bubble sized from the token, not from a number', () => {
-    // The hero clears the bubble by reading its published height. If the widget
-    // goes back to hardcoding its own size, the two drift apart silently and
-    // the hero's clearance is wrong again with nothing to show for it.
     const widget = readFileSync(join(ROOT, 'components', 'ContactWidget.module.css'), 'utf8');
     const from = widget.indexOf('.trigger {');
     const block = widget.slice(from, widget.indexOf('}', from));
-    // Both dimensions, not just one — a first pass of this test only checked
-    // that the token appeared somewhere in the block, and a `width: 46px` next
-    // to a tokenised height sailed past it.
-    expect(block, 'a literal size on .trigger').not.toMatch(/(?:width|height)\s*:\s*\d/);
+    expect(block).toContain('width: var(--contact-widget-size)');
+    expect(block).toContain('height: var(--contact-widget-size)');
   });
 });
 
-// ── The hero fits the screen it is on ─────────────────────────────────────
-//
-// The site header is FIXED, so .shopContent carries a padding-top of
-// --announcement-h + --nav-h and everything inside it starts that far down. A
-// hero sized to the full viewport therefore hangs exactly that far below the
-// fold — 114px on a phone — and since the hero bottom-aligns its content, the
-// part that goes missing is the call to action. Twice now: once as plain `vh`
-// against the URL bar, and once as `svh` against the header.
-//
-// Cheap to get wrong, invisible in a diff, and it costs the only button on the
-// first screen a visitor ever sees.
-describe('homepage hero height', () => {
-  const css = readFileSync(join(ROOT, 'app', '(shop)', 'page.module.css'), 'utf8');
-  const hero = css.slice(css.indexOf('.hero {'), css.indexOf('}', css.indexOf('.hero {')));
-
-  it('measures from the small viewport, not the large one', () => {
-    expect(hero).toMatch(/height:\s*calc\(100svh/);
+describe('homepage first-screen clearance', () => {
+  it('reserves the fixed masthead including the measured announcement height', () => {
+    const globals = readFileSync(GLOBALS, 'utf8');
+    const header = readFileSync(join(ROOT, 'components', 'SiteHeader.tsx'), 'utf8');
+    expect(globals).toMatch(/\.shopContent\s*\{[^}]*padding-top:\s*calc\(var\(--announcement-h\) \+ var\(--nav-h\)\)/);
+    expect(globals).toMatch(/\.shopContent\[data-bar='off'\]\s*\{[^}]*--announcement-h:\s*0px/);
+    expect(globals).toMatch(/--announcement-h:\s*var\(--measured-announcement-h,/);
+    expect(header).toMatch(/setProperty\('--measured-announcement-h'/);
   });
 
-  it('subtracts the fixed header rather than assuming the page starts at the top', () => {
-    for (const token of ['--announcement-h', '--nav-h']) {
-      expect(hero, `${token} is not subtracted from the hero height`).toContain(token);
+  it('keeps both mobile cover layouts in the document flow', () => {
+    for (const path of ['app/(shop)/page.module.css', 'components/BrandIntroduction.module.css']) {
+      const css = readFileSync(join(ROOT, path), 'utf8');
+      expect(css).not.toMatch(/(?:min-)?height\s*:[^;}]*100[lsd]?vh/);
     }
   });
 });

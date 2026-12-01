@@ -10,6 +10,24 @@ import styles from './SiteHeader.module.css';
 export default function SiteHeader({ messages }: { messages?: string[] | null }) {
   const blockRef = useRef<HTMLDivElement>(null);
   const lastScrollY = useRef(0);
+  const announcementRef = useRef<HTMLDivElement>(null);
+  const hasAnnouncement = Boolean(messages?.length);
+
+  useEffect(() => {
+    const announcement = announcementRef.current;
+    if (!announcement) return;
+    const root = document.documentElement;
+    const updateHeight = () => {
+      root.style.setProperty('--measured-announcement-h', `${announcement.offsetHeight}px`);
+    };
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(announcement);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--measured-announcement-h');
+    };
+  }, [hasAnnouncement]);
 
   useEffect(() => {
     function onScroll() {
@@ -26,8 +44,10 @@ export default function SiteHeader({ messages }: { messages?: string[] | null })
   }, []);
 
   return (
-    <div ref={blockRef} className={styles.block} data-scrolled-down="false">
-      {messages && messages.length > 0 && <AnnouncementBar messages={messages} />}
+    <div ref={blockRef} className={styles.block} data-announcement={hasAnnouncement} data-scrolled-down="false">
+      {messages && messages.length > 0 && (
+        <div ref={announcementRef}><AnnouncementBar messages={messages} /></div>
+      )}
       <Navbar />
     </div>
   );

@@ -1,235 +1,116 @@
-.hero {
-  position: relative;
-  /* The VISIBLE area, not the viewport.
-     The site header is fixed, so .shopContent carries a padding-top of
-     --announcement-h + --nav-h — 114px on a phone — and the hero sits inside
-     it. At a full 100svh the hero's bottom edge therefore landed 114px BELOW
-     the fold, and since the hero bottom-aligns its content on mobile, "Shop the
-     collection" was cut off by the bottom of the screen with the contact bubble
-     sitting over what remained. The one button on the first screen of the site,
-     off the first screen of the site.
-     Both tokens are read here rather than restated: --announcement-h drops to
-     0 on .shopContent[data-bar='off'] when the CMS has no banner, and being
-     used at the point of declaration this picks that up. */
-  height: calc(100vh - var(--announcement-h) - var(--nav-h));
-  /* svh, not vh or dvh — the second half of the same fix. `100vh` on a phone is
-     the LARGE viewport, the height the page would have once the URL bar has
-     scrolled away, so it overshoots again on first paint. `dvh` fits but
-     resizes the hero every time that bar hides or shows. `svh` is the stable
-     smallest height. The vh line above is the fallback for anything that does
-     not know the unit. */
-  height: calc(100svh - var(--announcement-h) - var(--nav-h));
-  /* Warm editorial fallback when no CMS image is set OR while the
-     priority hero <img> is still streaming in on slow connections. */
-  background-color: var(--color-line);
-  background-image: linear-gradient(160deg, var(--color-line) 0%, var(--color-line) 100%);
-  background-size: cover;
-  background-position: center;
+.cover {
+  display: grid;
+  grid-template-columns: minmax(0, .86fr) minmax(0, 1.36fr);
+  max-width: 1920px;
+  margin-inline: auto;
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+.coverCopy {
   display: flex;
-  align-items: center;
-  padding: 0 8%;
-  overflow: hidden;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: stretch;
+  min-width: 0;
+  padding: clamp(30px, 3.6vw, 66px) clamp(24px, 3vw, 64px) clamp(22px, 2.4vw, 40px);
 }
-
-/* Real <img> tag layered behind heroContent. Lets the browser preload it
-   eagerly with fetchpriority="high" — CSS background-image URLs can't be
-   preloaded that way and were the LCP killer on the homepage. */
-.heroImg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  z-index: 0;
+.material {
+  font: 500 .8125rem/1.3 var(--font-jost), sans-serif;
+  letter-spacing: .1em;
+  text-transform: uppercase;
 }
-
-/* Hero video — layered over the image (which remains the LCP poster),
-   covering it once it can play. Fades in to avoid a hard pop. */
-.heroVideo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  z-index: 0;
-  animation: heroVideoFade 1.2s ease-in both;
+.coverTitle {
+  margin-top: auto;
+  padding-top: clamp(24px, 2.4vw, 48px);
+  font: 400 clamp(4.5rem, 8vw, 9.5rem)/.82 var(--font-cormorant), Georgia, serif;
+  letter-spacing: -.066em;
 }
-
-@keyframes heroVideoFade {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-/* Respect reduced-motion: fall back to the still hero image. */
-@media (prefers-reduced-motion: reduce) {
-  .heroVideo { display: none; }
-}
-
-/* Scrim shell — desktop shows no scrim (kept clean: the headline is dark text
-   over light areas, so it reads fine). The mobile media query re-enables a
-   subtle bottom gradient where the text sits low over the image. */
-.hero::before {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 55%;
-  height: 70%;
-  z-index: 1;
-  background: none;
-  pointer-events: none;
-}
-
-.heroContent {
-  position: relative;
-  z-index: 1;
-}
-
-.heroContent h1 {
-  font-family: var(--font-cormorant), Georgia, serif;
-  font-size: clamp(42px, 7vw, 80px);
-  /* 400, not 300 — the hairline weight read as timid; a touch more ink gives the
-     headline the quiet presence the Atelier asked for, still refined. */
+.coverTitle em {
+  display: block;
+  padding-left: .3em;
+  font-family: var(--font-eb-garamond), Georgia, serif;
   font-weight: 400;
-  line-height: 1.1;
-  letter-spacing: -.015em;
-  max-width: 14ch;
-  text-wrap: balance;
-  color: var(--dark);
-  margin-bottom: 0;
+  font-size: 1.04em;
+  line-height: .96;
 }
-
-.heroContent p {
-  font-size: 15px;
-  line-height: 1.6;
-  letter-spacing: var(--track-body);
-  max-width: 38ch;
-  color: var(--dark);
-  margin-top: 20px;
-  margin-bottom: 32px;
+.description {
+  max-width: 34ch;
+  margin-top: clamp(18px, 2.1vw, 34px);
+  font-size: clamp(1rem, 1.1vw, 1.2rem);
+  line-height: 1.5;
 }
-
-/* A story-led action is typography, not a software control. The hairline is
-   deliberately no wider than the words: it reads as an editorial link, while
-   the 44px box around it still makes the action effortless to tap. */
-.heroBtn {
+.coverActions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.4rem; margin-block: 1.4rem auto; }
+.shopScarf, .shopAll, .reviewsLink {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
-  padding: 6px 0 4px;
-  border: 0;
-  border-bottom: 1px solid currentColor;
-  background: transparent;
-  color: var(--color-ink);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: var(--track-button);
-  text-transform: uppercase;
+  color: inherit;
+  font: 400 .9375rem/1.25 var(--font-jost), sans-serif;
   text-decoration: none;
-  transition: color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
 }
-@media (hover: hover) {
-  .heroBtn:hover { color: var(--color-ink-muted); }
+.shopScarf { padding: .7rem 1.4rem; color: var(--color-bg); background: var(--color-ink); }
+.shopAll, .reviewsLink { text-decoration: underline; text-underline-offset: .35em; }
+.specs {
+  width: 100%;
+  margin-top: clamp(20px, 2.3vw, 44px);
+  border-top: 1px solid var(--color-line-control);
+  padding-top: .75rem;
+  font: 400 .8125rem/1.3 var(--font-jost), sans-serif;
+  color: var(--color-ink-muted);
 }
-.heroBtn:active { color: var(--color-ink-muted); }
-.heroBtn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; }
-
-/* ── Reviews section ──────────────────────────────── */
+.specs span { padding-inline: .5em; }
+.spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  gap: 3px;
+  min-height: clamp(410px, 36.5vw, 650px);
+}
+.spread[data-print='false'] { grid-template-columns: 1fr; }
+.portrait { position: relative; background: var(--color-surface); }
+.portrait img { object-fit: cover; object-position: 44% 34%; }
 
 .reviews {
-  /* One measure for the heading, the cards and the link below them. */
-  --reviews-measure: 1150px;
-  padding: 80px 0 60px;
+  max-width: 1920px;
+  margin: 0 auto;
+  padding: clamp(32px, 3.5vw, 64px) clamp(24px, 3vw, 64px);
   overflow: hidden;
 }
+.reviewsHeader { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.reviewsTitle { font: 400 clamp(2.25rem, 3.5vw, 4.6rem)/1 var(--font-cormorant), Georgia, serif; letter-spacing: -.035em; }
+.reviewsSummary { font-size: .9375rem; color: var(--color-ink-muted); }
+.avgStar { color: var(--color-gold); margin-right: .25rem; }
+.reviewsFooter { margin-top: 1rem; text-align: right; }
 
-/* The heading, the three cards and the footer link share one measure so they
-   line up on a wide screen. The strip used to be a full-bleed marquee, which
-   had no left edge to align to; a row of three does. */
-.reviewsHeader {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  max-width: var(--reviews-measure);
-  margin: 0 auto 40px;
-  padding: 0 6%;
+@media (hover: hover) {
+  .shopScarf:hover { background: var(--color-ink-hover); }
+  .shopAll:hover, .reviewsLink:hover { text-decoration-thickness: 2px; }
 }
-
-.reviewsTitle {
-  font-family: var(--font-cormorant), Georgia, serif;
-  font-size: 32px;
-  font-weight: 400;
-  color: var(--dark);
-  letter-spacing: 1px;
+@media (min-width: 701px) and (max-width: 950px) {
+  .coverTitle { font-size: 7.5vw; }
+  .coverActions { gap: .25rem 1rem; }
+  .shopScarf { padding-inline: .9rem; }
 }
-
-.reviewsSummary {
-  font-size: 14px;
-  color: var(--muted);
-}
-
-.avgStar {
-  color: var(--color-gold);
-  margin-right: 4px;
-}
-
-.reviewsFooter {
-  max-width: var(--reviews-measure);
-  margin: 36px auto 0;
-  text-align: center;
-}
-
-.reviewsLink {
-  font-size: 12px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: var(--dark);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-@media (max-width: 640px) {
-  .hero {
-    padding: 0 5%;
-    align-items: flex-end;
-    /* Clears the contact bubble, which is fixed in this same bottom-left
-       corner. 56px did not: the bubble's top edge is 74px up, so it sat over
-       the CTA. Read the footprint rather than restating it — if the bubble
-       ever changes size, this follows. The consent bar lifts the bubble while
-       it's up, so the hero has to lift by the same amount or the collision
-       comes straight back on a first visit — which is every visitor once. */
-    padding-bottom: calc(var(--contact-widget-h) + var(--cookie-bar-h, 0px) + var(--s-3));
+@media (max-width: 700px) {
+  .cover { display: flex; flex-direction: column; }
+  .spread {
+    order: -1;
+    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
+    min-height: 0;
+    height: clamp(200px, min(63vw, 35svh), 370px);
   }
-
-  /* Warm light behind dark type; a dark scrim lowers its contrast. */
-  .hero::before {
-    width: 100%;
-    height: 55%;
-    background: linear-gradient(to top, var(--color-bg) 0%, color-mix(in srgb, var(--color-bg) 84%, transparent) 45%, transparent 100%);
-  }
-
-  .heroContent h1 {
-    font-size: clamp(36px, 9.8vw, 48px);
-  }
-
-  .heroBtn {
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-  }
-
-  .reviewsHeader {
-    flex-direction: column;
-    gap: 8px;
-    padding: 0 5%;
-  }
-
-  .reviewsTitle {
-    font-size: 26px;
-  }
+  .portrait img { object-position: 42% 23%; }
+  .coverCopy { padding: 1.25rem var(--s-5) .3rem; }
+  .material { font-size: .75rem; }
+  .coverTitle { margin: .45rem 0 0; padding: 0; font-size: clamp(2.65rem, 13.9vw, 5.2rem); line-height: .96; }
+  .coverTitle em { display: inline; padding-left: 0; line-height: inherit; }
+  .description { max-width: 46ch; margin-top: .6rem; font-size: 1rem; line-height: 1.4; }
+  .coverActions { gap: 1.25rem; margin-top: 1rem; }
+  .specs { width: auto; margin: .55rem 0 0; padding: 0; border: 0; }
+  .reviewsHeader { flex-direction: column; gap: .35rem; }
 }
 
-/* The Style Finder band moved to components/StyleFinderBand (client) so it
-   can own its scroll-reveal ribbon and animated CTA. Styles live there now. */
+@media (max-width: 700px) and (max-height: 700px) {
+  .spread { height: clamp(155px, 27svh, 190px); }
+  .coverCopy { padding-top: 1rem; }
+}

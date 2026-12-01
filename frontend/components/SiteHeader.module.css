@@ -1,32 +1,19 @@
 .block {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
+  inset: 0 0 auto;
   z-index: 150;
-  /* Desktop: always visible, no transition */
 }
 
-/* Mobile: slide whole block up by announcement bar height on scroll-down */
 @media (max-width: 767px) {
   .block {
-    transition: transform 240ms ease;
+    transition: top 200ms ease;
   }
-
-  .block[data-scrolled-down="true"] {
-    /* announcement bar is min-height: 38px (30px at ≤600px) */
-    transform: translateY(-38px);
-  }
-}
-
-@media (max-width: 600px) {
-  .block[data-scrolled-down="true"] {
-    transform: translateY(-30px);
+  /* Moving top leaves the viewport as the fixed containing block for drawers. */
+  .block[data-announcement='true'][data-scrolled-down='true'] {
+    top: calc(0px - var(--announcement-h));
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .block {
-    transition: none;
-  }
+  .block { transition: none; }
 }

@@ -7,15 +7,11 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 describe('storefront interaction system', () => {
   it('uses a restrained hierarchy instead of one decorative button treatment', () => {
     const button = read('components/ui/Button.module.css');
-    const hero = read('app/(shop)/page.module.css');
 
     expect(button).toContain('min-height: var(--ctrl-h-desktop);');
     expect(button).toContain('background: var(--color-ink);');
     expect(button).not.toContain('.primary::before');
     expect(button).not.toContain('.withArrow');
-    expect(hero).toContain('border-bottom: 1px solid currentColor;');
-    expect(hero).not.toContain("content: '→';");
-    expect(hero).not.toContain("content: '↗';");
   });
 
   it('uses hairline editorial links instead of decorative right arrows for browsing', () => {

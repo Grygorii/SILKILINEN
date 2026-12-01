@@ -1,0 +1,105 @@
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.5fr);
+  align-items: center;
+  gap: clamp(var(--s-6), 5vw, var(--s-9));
+  max-width: 1920px;
+  margin-inline: auto;
+  padding: var(--s-6) clamp(var(--s-5), 3vw, var(--s-8));
+  color: var(--color-ink);
+}
+
+.media {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 1.9;
+  overflow: hidden;
+}
+
+.image, .video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video { display: none; }
+}
+
+.copy { min-width: 0; }
+
+.title {
+  max-width: 19ch;
+  font-family: var(--font-cormorant), Georgia, serif;
+  font-size: clamp(2.5rem, 4vw, 4.5rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.subtitle {
+  max-width: 47ch;
+  margin-top: var(--s-3);
+  font-family: var(--font-eb-garamond), Georgia, serif;
+  font-size: clamp(1.125rem, 1.5vw, 1.375rem);
+  line-height: 1.4;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--s-5);
+  margin-top: var(--s-3);
+}
+
+.shopLink, .standard {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  font-family: var(--font-jost), sans-serif;
+  font-size: .9375rem;
+  text-underline-offset: .3em;
+  text-decoration: underline;
+  text-decoration-thickness: var(--stroke);
+}
+
+.standard { color: var(--color-ink-muted); }
+
+@media (hover: hover) {
+  .shopLink:hover, .standard:hover { text-decoration-thickness: 2px; }
+}
+
+.section[data-lead='true'] {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+
+.section[data-lead='true'] .media { aspect-ratio: 1.6; }
+
+.section[data-lead='true'] .title { font-size: clamp(3rem, 6vw, 6.25rem); }
+
+.section[data-media='false'] { grid-template-columns: 1fr; }
+.section[data-media='false'] .copy { padding-block: var(--s-4); }
+
+/* With no CMS asset the public page is text-only. The inline editor can still
+   render its upload control in this slot. */
+.section[data-media='false'] .media { min-height: 48px; aspect-ratio: auto; }
+.media:empty { display: none; }
+
+@media (max-width: 700px) {
+  .section, .section[data-lead='true'] {
+    grid-template-columns: 1fr;
+    gap: var(--s-5);
+    padding: var(--s-5);
+  }
+
+  .media { aspect-ratio: 2.8; }
+  .section[data-lead='true'] .media { aspect-ratio: 2.15; }
+  .section[data-lead='true'] .title { font-size: clamp(2.75rem, 9.5vw, 4rem); }
+  .links { margin-top: var(--s-2); }
+}

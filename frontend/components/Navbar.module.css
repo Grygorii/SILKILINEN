@@ -1,73 +1,37 @@
 .nav {
+  font-family: var(--font-jost), sans-serif;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  /* Symmetric breathing room so the menu and the cart icons never crowd the
-     centred logo — scales with viewport, min 24px even on tight desktops. */
-  column-gap: clamp(24px, 4vw, 56px);
-  padding: 15px 44px;
-  background: var(--warm-white);
-  transition: padding 0.25s ease;
+  column-gap: clamp(8px, 1.2vw, 22px);
+  min-height: var(--nav-h);
+  padding-inline: clamp(16px, 3vw, 56px);
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-line);
 }
 
-.scrolled {
-  padding: 16px 44px;
-}
-
-/* ── Grid columns ─────────────────────────────────── */
-
-.navLeft {
-  justify-self: start;
-}
-
-.navCenter {
-  justify-self: center;
-}
-
+.navLeft,
 .navRight {
   display: flex;
   align-items: center;
-  gap: 8px;
-  justify-self: end;
+  min-width: 0;
 }
 
-/* ── Logo ─────────────────────────────────────────── */
+.navRight { justify-content: flex-end; }
 
 .logoLink {
-  display: flex;
-  flex-direction: column;
+  justify-self: center;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  color: var(--color-ink);
   text-decoration: none;
-  gap: 2px;
-}
-
-/* Desktop: logo sits left (logo cell); mobile: logo stays centred. Two logo
-   nodes toggled by breakpoint so each layout stays clean. */
-.logoDesktop { display: none; }
-.logoMobile { display: flex; }
-
-@media (min-width: 1024px) {
-  .logoDesktop { display: flex; align-items: flex-start; }
-  .logoMobile { display: none; }
 }
 
 .logoText {
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 31px;
-  font-weight: 400;
-  letter-spacing: 5px;
-  padding-right: 5px;
-  color: var(--dark);
-  line-height: 1;
-}
-
-.logoSub {
-  font-size: 10px;
-  letter-spacing: var(--track-utility);
-  padding-right: 4px;
-  text-transform: uppercase;
-  color: var(--muted);
-  font-variant: small-caps;
+  font: 500 clamp(1.7rem, 3.45vw, 3.35rem)/1 var(--font-cormorant), Georgia, serif;
+  letter-spacing: -.035em;
 }
 
 /* ── Icon button ──────────────────────────────────── */
@@ -225,73 +189,46 @@
 
 .searchInput::-webkit-search-cancel-button { display: none; }
 
-/* ── Desktop navigation links ─────────────────────── */
+/* Equal side columns keep the mark centred as basket counts or currency change. */
+.desktopNav,
+.mobileSearch { display: none; }
 
 .desktopNav {
-  display: none;
-}
-
-@media (min-width: 1024px) {
-  .desktopNav {
-    display: flex;
-    align-items: center;
-    /* Ample, calm spacing between nav items — considered, not crowded. */
-    gap: 34px;
-  }
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: clamp(12px, 1.15vw, 24px);
 }
 
 .desktopNavLink {
-  font-size: 12px;
-  letter-spacing: 2.8px;
-  text-transform: uppercase;
-  color: var(--muted);
+  display: block;
+  min-width: 0;
+  max-width: 15ch;
+  padding-block: 12px;
+  color: var(--color-ink);
+  font-size: .9375rem;
+  line-height: 20px;
   text-decoration: none;
-  padding: 4px 0;
-  border-bottom: 1px solid transparent;
-  transition: color 0.2s ease, border-color 0.2s ease;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.desktopNavLink:hover {
-  color: var(--dark);
-}
+.desktopNavLink:hover,
+.desktopNavLinkActive { text-decoration: underline; text-underline-offset: .35em; }
 
-.desktopNavLinkActive {
-  color: var(--dark);
-  border-bottom-color: var(--dark);
-}
-
-/* ── Hamburger — hidden on desktop ─────────────────── */
-
-@media (min-width: 1024px) {
+@media (min-width: 1240px) {
+  .desktopNav { display: flex; }
   .hamburger { display: none; }
 }
 
-/* ── Mobile ───────────────────────────────────────── */
-
 @media (max-width: 767px) {
-  .nav {
-    padding: 16px 20px;
-  }
-  .scrolled {
-    padding: 10px 20px;
-  }
-  .logoText {
-    font-size: 23px;
-    letter-spacing: 3.5px;
-    padding-right: 3px;
-  }
-  .logoSub {
-    display: none;
-  }
-  .navRight {
-    gap: 0;
-  }
-  .navLeft {
-    min-width: 44px;
-  }
-  /* Search + Account live in the hamburger drawer on mobile */
-  .desktopOnly {
-    display: none;
-  }
+  .nav { padding-inline: clamp(6px, 2.2vw, 16px); column-gap: 4px; }
+  .mobileSearch { display: flex; }
+  .desktopOnly { display: none; }
+  .logoText { font-size: clamp(1.65rem, 8.3vw, 2.8rem); }
+}
+
+@media (max-width: 340px) {
+  .logoText { font-size: 1.5rem; }
 }

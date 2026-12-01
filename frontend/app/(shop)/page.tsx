@@ -1,29 +1,20 @@
 import type { Metadata } from 'next';
 import styles from './page.module.css';
-import Image from 'next/image';
+import Link from 'next/link';
 import ReviewsCarousel, { MAX_REVIEWS, type ReviewData } from '@/components/ReviewsCarousel';
 import { curateReviews } from '@/lib/reviewCuration';
-import NewArrivals from '@/components/NewArrivals';
-import QualityBand from '@/components/QualityBand';
+import NewArrivals, { getNewArrivals } from '@/components/NewArrivals';
+import BrandIntroduction from '@/components/BrandIntroduction';
+import PrintStudy from '@/components/PrintStudy';
 import CategoryTiles from '@/components/CategoryTiles';
 import FeaturedCollections from '@/components/FeaturedCollections';
-import HeroVideo from '@/components/HeroVideo';
+import Image from 'next/image';
 import ShippingMap from '@/components/ShippingMap';
-import { EditableText, EditableImage } from '@/components/inline/InlineEdit';
-import { getContent, val } from '@/lib/content';
+import { getContent } from '@/lib/content';
+import { productPath, shopPath } from '@/lib/urls';
+import { isValidImageUrl } from '@/lib/imageUtils';
 import { getPageMeta } from '@/lib/pageSeo';
 import { SITE } from '@/lib/i18n';
-
-// Derive a still poster frame from a Cloudinary hero video, so the slow-connection
-// fallback is an actual frame of the video itself (not a mismatched separate photo).
-// Cloudinary generates + caches the JPG on first request; so_auto picks a
-// representative frame. Falls back to '' for any non-Cloudinary URL.
-function videoPosterFrame(videoUrl: string): string {
-  if (!videoUrl.includes('/video/upload/')) return '';
-  return videoUrl
-    .replace('/video/upload/', '/video/upload/so_auto,q_auto,w_1600,c_limit/')
-    .replace(/\.(mp4|webm|mov|m4v)$/i, '.jpg');
-}
 
 // Self-referencing canonical for the homepage (kept — without it GSC flagged
 // "/" as duplicate). Title/description fall back to the layout defaults unless
@@ -93,81 +84,57 @@ async function getReviewSummary(): Promise<{ average: number; count: number }> {
 }
 
 export default async function Home() {
-  const [carouselReviews, summary, cms] = await Promise.all([
+  const [carouselReviews, summary, cms, arrivals] = await Promise.all([
     getReviews(),
     getReviewSummary(),
     getContent(),
+    getNewArrivals(),
   ]);
-  // `val()` falls back per key, so an unreachable CMS just yields code defaults
-  // here — these are layout/image slots, not claims that can go stale.
   const content = cms ?? {};
-
   const withMessage = carouselReviews.filter(r => r.message.trim().length > 0);
   const avg = summary.average;
 
-  const heroImage = val(content, 'homepage_hero_image');
-  const heroVideo = val(content, 'homepage_hero_video');
-  // The bad-internet still: a frame of the video when one is set, else the photo.
-  const heroStill = (heroVideo && videoPosterFrame(heroVideo)) || heroImage;
-  // The hero said "pure" three times across two lines and answered only "what
-  // is this", never "why this one". These two say the thing no competitor can
-  // copy — and say it within the origin rule: designed, founded, shipped, never
-  // made or crafted. Both halves are checkable: `findOriginClaims` passes them,
-  // and the worldwide claim is the WORLDWIDE fallback tier in shipping.js.
-  const heroTitle = val(content, 'homepage_hero_title', 'Silk, designed in Ireland.');
-  const heroSubtitle = val(content, 'homepage_hero_subtitle', 'Founded in Donegal. Shipped worldwide.');
-  const heroCta = val(content, 'homepage_hero_cta', 'Explore the collection');
+  // This is a story about one specific illustration. Removing the scarf from
+  // New arrivals retires the campaign and restores the editable brand cover.
+  const scarf = arrivals.find(p => p._id === '6a0876441888fda0392df21a');
+  const photographs = scarf?.images?.filter(photo => isValidImageUrl(photo.url)) ?? [];
+  const portrait = photographs.find(photo => photo.isPrimary);
+  const print = photographs.find(photo => photo.slot === 'front' && photo.url !== portrait?.url);
+  const hasCampaign = Boolean(scarf && portrait);
 
   return (
     <main>
-      <section className={styles.hero}>
-        <EditableImage contentKey="homepage_hero_image" section="homepage">
-        {heroStill && (
-          // Real <img> with fetchpriority="high" so the browser preloads
-          // it immediately on first byte instead of waiting to discover
-          // it from a CSS background-image rule. This is the LCP element
-          // and was responsible for the 18-second Lighthouse score.
-          // When a hero video is set, this still is a frame of that video.
-          <Image
-            src={heroStill}
-            alt={heroTitle}
-            fill
-            priority
-            sizes="100vw"
-            className={styles.heroImg}
-          />
-        )}
-        </EditableImage>
-        {/* Optional hero video: muted autoplay loop layered over the image.
-            The image above stays the LCP element + poster, so Core Web Vitals
-            hold; the video is loaded LATE (after the LCP image paints — see
-            HeroVideo) and fades in once it can play. Hidden for users who
-            prefer reduced motion (see .heroVideo in the stylesheet). */}
-        {heroVideo && (
-          <HeroVideo src={heroVideo} poster={heroStill || undefined} className={styles.heroVideo} />
-        )}
-        <div className={styles.heroContent}>
-          <EditableText as="h1" contentKey="homepage_hero_title" value={heroTitle} />
-          <EditableText as="p" contentKey="homepage_hero_subtitle" value={heroSubtitle} />
-          <EditableText as="a" href="/shop" className={styles.heroBtn} contentKey="homepage_hero_cta" value={heroCta} />
-        </div>
-      </section>
+      {scarf && portrait ? (
+        <section className={styles.cover} aria-labelledby="cover-title">
+          <div className={styles.coverCopy}>
+            <p className={styles.material}>Hand-illustrated silk scarf</p>
+            <h1 className={styles.coverTitle} id="cover-title">The Grand <em>Tour</em></h1>
+            <p className={styles.description}>
+              A pyramid seen from Sabreen’s rooftop in Egypt. The Acropolis in Athens.
+              Swans in Ireland. Three places she drew onto one silk square.
+            </p>
+            <div className={styles.coverActions}>
+              <Link href={productPath(scarf)} className={styles.shopScarf}
+                data-track="card_click" data-track-product={scarf._id} data-track-name={scarf.name}>Shop the scarf</Link>
+              <Link href={shopPath()} className={styles.shopAll}>Browse all pieces</Link>
+            </div>
+            <p className={styles.specs}>80 × 80 cm <span aria-hidden="true">/</span> Hand-rolled edges</p>
+          </div>
+          <div className={styles.spread} data-print={Boolean(print)}>
+            <div className={styles.portrait}>
+              <Image src={portrait.url} alt={portrait.alt || scarf.name} fill preload
+                sizes={print ? '(max-width: 700px) 72vw, 40vw' : '(max-width: 700px) 100vw, 60vw'} />
+            </div>
+            {print && <PrintStudy src={print.url} alt={print.alt || 'The illustrated Grand Tour scarf'} />}
+          </div>
+        </section>
+      ) : <BrandIntroduction content={content} lead />}
 
-      <NewArrivals />
-
-      {/* International delivery proof follows the first product edit, making
-          worldwide availability clear before the deeper collection browse. */}
+      <NewArrivals products={arrivals} />
       <ShippingMap />
-
-      {/* Brand/product proof is intentionally one compact section. Shipping,
-          returns and gift wrap remain explicit on product pages and in Help. */}
-      <QualityBand />
-
-      <CategoryTiles content={content} />
-
-      {/* One editorial campaign closes the product-discovery sequence; no
-          competing journal or quiz interludes dilute it. */}
       <FeaturedCollections />
+      <CategoryTiles content={content} />
+      {hasCampaign && <BrandIntroduction content={content} />}
 
       {withMessage.length > 0 && (
         <section className={styles.reviews}>
@@ -182,7 +149,7 @@ export default async function Home() {
           </div>
           <ReviewsCarousel reviews={withMessage} />
           <div className={styles.reviewsFooter}>
-            <a href="/reviews" className={styles.reviewsLink}>Read all reviews</a>
+            <Link href="/reviews" className={styles.reviewsLink}>Read all reviews</Link>
           </div>
         </section>
       )}

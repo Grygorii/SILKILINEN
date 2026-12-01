@@ -8,6 +8,7 @@ import SearchSuggestions from './SearchSuggestions';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { useCustomer } from '@/context/CustomerContext';
+import { categoryPath } from '@/lib/urls';
 import CartPanel from './CartPanel';
 import CurrencySwitcher from './CurrencySwitcher';
 import SideMenu from './SideMenu';
@@ -38,7 +39,6 @@ export default function Navbar() {
   // Controlled so the suggestions can see what is being typed. The ref stays
   // for focus management.
   const [searchQuery, setSearchQuery] = useState('');
-  const [scrolled, setScrolled] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -62,7 +62,7 @@ export default function Navbar() {
 
   const desktopNav = [
     ...NAV_BEFORE,
-    ...navCategories.map(c => ({ label: c.label, href: `/shop?category=${c.slug}` })),
+    ...navCategories.map(c => ({ label: c.label, href: categoryPath(c.slug) })),
     ...NAV_AFTER,
   ];
 
@@ -88,12 +88,6 @@ export default function Navbar() {
     }
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, []);
-
-  useEffect(() => {
-    function onScroll() { setScrolled(window.scrollY > 20); }
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   useEffect(() => {
@@ -123,7 +117,7 @@ export default function Navbar() {
 
   return (
     <>
-      <nav className={`${styles.nav} ${scrolled ? styles.scrolled : ''}`}>
+      <header className={styles.nav}>
         {searchOpen ? (
           <div className={styles.searchBar}>
             <form onSubmit={handleSearch} className={styles.searchForm}>
@@ -132,6 +126,7 @@ export default function Navbar() {
                 ref={searchRef}
                 className={styles.searchInput}
                 type="search"
+                aria-label="Search the shop"
                 placeholder="Search silk, linen, robes..."
                 autoComplete="off"
                 value={searchQuery}
@@ -156,27 +151,16 @@ export default function Navbar() {
           </div>
         ) : (
           <>
-            {/* Left — hamburger (mobile) + logo (desktop). Mobile keeps the
-                classic ☰-left / logo-centre layout shoppers expect. */}
             <div className={styles.navLeft}>
               <button className={`${styles.iconBtn} ${styles.hamburger}`} onClick={() => setMenuOpen(true)} aria-label="Open menu">
                 <Menu size={20} strokeWidth={1.5} />
               </button>
-              <Link href="/" className={`${styles.logoLink} ${styles.logoDesktop}`}>
-                <span className={styles.logoText}>SILKILINEN</span>
-                <span className={styles.logoSub}>Silk &amp; Linen</span>
-              </Link>
-            </div>
-
-            {/* Centre — logo (mobile) + nav (desktop) */}
-            <div className={styles.navCenter}>
-              <Link href="/" className={`${styles.logoLink} ${styles.logoMobile}`}>
-                <span className={styles.logoText}>SILKILINEN</span>
-                <span className={styles.logoSub}>Silk &amp; Linen</span>
-              </Link>
+              <button className={`${styles.iconBtn} ${styles.mobileSearch}`} onClick={() => setSearchOpen(true)} aria-label="Search">
+                <Search size={20} strokeWidth={1.5} />
+              </button>
               <nav className={styles.desktopNav} aria-label="Main navigation">
                 {desktopNav.map(({ label, href }) => {
-                  const active = pathname === href || (href !== '/shop' && pathname.startsWith(href.split('?')[0]));
+                  const active = pathname === href || pathname.startsWith(`${href}/`);
                   return (
                     <Link
                       key={href}
@@ -189,10 +173,9 @@ export default function Navbar() {
                 })}
               </nav>
             </div>
-
-            {/* Right — currency (desktop) + search (desktop) + wishlist + account
-                (desktop) + cart + hamburger (mobile). On mobile the currency
-                lives in the footer instead, to keep the header airy. */}
+            <Link href="/" className={styles.logoLink} aria-label="SILKILINEN home">
+              <span className={styles.logoText}>SILKILINEN</span>
+            </Link>
             <div className={styles.navRight}>
               <span className={styles.desktopOnly}><CurrencySwitcher /></span>
               <button className={`${styles.iconBtn} ${styles.desktopOnly}`} onClick={() => setSearchOpen(true)} aria-label="Search">
@@ -261,7 +244,7 @@ export default function Navbar() {
             </div>
           </>
         )}
-      </nav>
+      </header>
 
       <SideMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
       <CartPanel isOpen={cartOpen} onClose={() => setCartOpen(false)} />
