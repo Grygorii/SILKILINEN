@@ -7,7 +7,7 @@ const EmailActivity = require('../models/EmailActivity');
 const MarketingOptOut = require('../models/MarketingOptOut');
 const Product = require('../models/Product');
 const { buildCampaignEmail } = require('../services/email');
-const { deliver } = require('../services/emailDelivery');
+const { deliver, trackEmailAttempt } = require('../services/emailDelivery');
 const { KEY, LIMIT, isCampaignEmail, parseAudience, getOffer, eligibleAudience, queueCampaign, featuredProducts, featuredProductFilter } = require('../services/emailCampaigns');
 
 const router = express.Router();
@@ -101,7 +101,8 @@ router.post('/:id/test', emailTestLimit, async (req, res) => {
   ]);
   if (campaign.promoCode && !offer) return res.status(409).json({ error: 'The discount code is unavailable.' });
   try {
-    await deliver(buildCampaignEmail(campaign, { to: email, offer, products, test: true }));
+    const message = buildCampaignEmail(campaign, { to: email, offer, products, test: true });
+    await trackEmailAttempt({ key: 'campaign-test', process: 'Campaign test', recipient: email, subject: message.subject }, () => deliver(message));
     res.sendStatus(204);
   } catch (error) {
     req.log?.warn({ code: error.code || error.name }, 'campaign test email failed');

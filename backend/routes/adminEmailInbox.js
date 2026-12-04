@@ -3,6 +3,7 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { requireAuth } = require('../middleware/auth');
+const { trackEmailAttempt } = require('../services/emailDelivery');
 
 const router = express.Router();
 const mailbox = 'hello@silkilinen.com';
@@ -162,12 +163,18 @@ router.post('/:threadId/messages/:messageId/reply', replyLimit, async (req, res)
   const path = (await threadPath(req.params.threadId)) + '/emails/' + req.params.messageId;
   const original = await resend(path);
   if (original?.direction !== 'inbound') throw new InboxError(409, 'Select a received message to reply to.');
-  const sent = await resend(path + '/reply', {
-    method: 'POST',
-    body: JSON.stringify({ text }),
-    headers: { 'Idempotency-Key': 'silkilinen-inbox/' + req.params.messageId + '/' + requestId },
+  const replyTo = addresses(original.reply_to)[0] || string(original.from);
+  const recipient = (replyTo.match(/<([^<>]+)>\s*$/)?.[1] || replyTo).trim();
+  const subject = string(original.subject, 2000).trim() || 'Inbox reply';
+  const sent = await trackEmailAttempt({ key: 'inbox-reply', process: 'Customer inbox', recipient, subject }, async () => {
+    const result = await resend(path + '/reply', {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+      headers: { 'Idempotency-Key': 'silkilinen-inbox/' + req.params.messageId + '/' + requestId },
+    });
+    if (!uuid.test(result?.id ?? '')) throw new InboxError(502, 'Resend did not confirm the reply. Retry this same message.');
+    return result;
   });
-  if (!uuid.test(sent?.id ?? '')) throw new InboxError(502, 'Resend did not confirm the reply. Retry this same message.');
   res.status(201).json({ id: sent.id });
 });
 

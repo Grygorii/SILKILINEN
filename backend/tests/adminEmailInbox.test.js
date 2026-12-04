@@ -7,6 +7,7 @@ const cookies = require('cookie-parser');
 const jwt = require('jsonwebtoken');
 const { csrf } = require('../middleware/csrf');
 const router = require('../routes/adminEmailInbox');
+const EmailActivity = require('../models/EmailActivity');
 const nativeFetch = global.fetch;
 const mailbox = 'hello@silkilinen.com';
 const inbox = '11111111-1111-4111-8111-111111111111';
@@ -38,6 +39,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   if (server) await new Promise(resolve => server.close(resolve));
@@ -46,6 +48,7 @@ afterAll(async () => {
 describe('Resend customer inbox', () => {
   it('uses a separate server key and restricts reads and replies to the support inbox', async () => {
     vi.stubEnv('RESEND_INBOX_API_KEY', '');
+    const history = vi.spyOn(EmailActivity, 'updateOne').mockResolvedValue({});
     const provider = vi.fn(async (url, options) => {
       const target = new URL(url);
       expect(target.origin).toBe('https://api.resend.com');
@@ -54,7 +57,7 @@ describe('Resend customer inbox', () => {
         return Response.json({ id: inbox, email_address: mailbox, unread: 2, last_received: '2026-11-29T10:00:00Z' });
       }
       const basePath = '/inboxes/' + inbox + '/threads';
-      const original = { id: message, direction: 'inbound', from: 'Customer <buyer@example.test>', to: [mailbox],
+      const original = { id: message, direction: 'inbound', subject: 'Availability', from: 'Customer <buyer@example.test>', to: [mailbox],
         reply_to: ['reply@example.test'], text: 'Is it in stock?', html: '<p>Extra</p>', attachments: [{ filename: 'order.pdf' }] };
       if (target.pathname === basePath) {
         expect(target.searchParams.get('folders')).toBe('inbox');
@@ -97,6 +100,10 @@ describe('Resend customer inbox', () => {
     const reply = await api(replyPath, { method: 'POST', body });
     expect(reply.status).toBe(201);
     expect(await reply.json()).toEqual({ id: sent });
+    expect(history).toHaveBeenCalledExactlyOnceWith({ providerId: sent }, { $setOnInsert: {
+      key: 'inbox-reply', process: 'Customer inbox', recipient: 'reply@example.test', subject: 'Availability',
+      status: 'sent', providerId: sent, occurredAt: expect.any(Date),
+    } }, { upsert: true });
   });
 });
 

@@ -62,7 +62,7 @@ describe('email campaigns', () => {
     vi.stubGlobal('fetch', async (url, options) => {
       if (new URL(url).hostname !== 'api.resend.com') return nativeFetch(url, options);
       sent.push(JSON.parse(options.body));
-      return Response.json({ id: 'campaign-fixture' });
+      return Response.json({ id: sent.at(-1).subject.startsWith('[TEST]') ? 'campaign-test-fixture' : 'campaign-fixture' });
     });
     await Promo.create({ code: 'SILK10', type: 'percentage', value: 10 });
     await Newsletter.create({ email, source: 'website' });
@@ -110,6 +110,9 @@ describe('email campaigns', () => {
     expect(testMessage.html).not.toContain('/api/campaign-unsubscribe');
     expect(testMessage.headers?.['List-Unsubscribe']).toBeUndefined();
     expect(await Activity.countDocuments({ campaignId: id })).toBe(0);
+    expect(await Activity.findOne({ providerId: 'campaign-test-fixture' }).lean()).toMatchObject({
+      key: 'campaign-test', recipient: 'preview-inbox@example.test', subject: '[TEST] Gifts in silk', status: 'sent',
+    });
     const afterTest = await admin('/' + id).then(r => r.json());
     expect(afterTest).toMatchObject({ status: 'draft', eligible: 1, audienceCount: 2 });
 

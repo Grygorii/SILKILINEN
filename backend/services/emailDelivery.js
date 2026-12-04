@@ -35,6 +35,18 @@ async function logActivity(activity) {
   }
 }
 
+async function trackEmailAttempt(details, send) {
+  let data;
+  try {
+    data = await send();
+  } catch (err) {
+    await logActivity({ ...details, status: 'failed', failure: err.code || 'send_failed', occurredAt: new Date() });
+    throw err;
+  }
+  await logActivity({ ...details, status: 'sent', providerId: data.id, occurredAt: new Date() });
+  return data;
+}
+
 async function deliver(message, idempotencyKey) {
   const { data, error } = await transport().emails.send(
     { from: fromAddress(), ...message },
@@ -83,27 +95,19 @@ async function sendTracked(key, message, { idempotencyKey, orderId, emergency = 
   }
   if (settings?.enabled === false || (!entry && !settings)) return null;
 
-  const details = { key, process: settings?.process || entry.process, recipient: message.to, subject: message.subject };
-  let data;
-  try {
-    data = await deliver(message, idempotencyKey);
-  } catch (err) {
-    if (record) await logActivity({ ...details, status: 'failed', failure: err.code || 'send_failed', occurredAt: new Date() });
-    throw err;
-  }
+  const send = () => deliver(message, idempotencyKey);
+  const data = record ? await trackEmailAttempt({
+    key, process: settings?.process || entry.process, recipient: message.to, subject: message.subject,
+  }, send) : await send();
 
-  if (record) {
-    const sentAt = new Date();
-    await logActivity({ ...details, status: 'sent', providerId: data.id, occurredAt: sentAt });
-    if (orderId && followUps.has(key)) {
-      try {
-        await scheduleFollowUps(key, orderId, message.to, sentAt);
-      } catch (err) {
-        if (err.code !== 11000) console.error('[email-follow-up] scheduling failed', key, err.code || err.name);
-      }
+  if (record && orderId && followUps.has(key)) {
+    try {
+      await scheduleFollowUps(key, orderId, message.to, new Date());
+    } catch (err) {
+      if (err.code !== 11000) console.error('[email-follow-up] scheduling failed', key, err.code || err.name);
     }
   }
   return { data, error: null };
 }
 
-module.exports = { deliver, fromAddress, isEmailPaused, sendTracked };
+module.exports = { deliver, fromAddress, isEmailPaused, sendTracked, trackEmailAttempt };
