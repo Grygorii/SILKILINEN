@@ -53,9 +53,10 @@ type Props = {
    *  name, not as a statement about the cut. */
   fitNote?: string | null;
   image?: string;
+  children?: React.ReactNode;
 };
 
-export default function ProductOptions({ colours, colourHexMap, colorName, colorVariants, locale = 'en', sizes, sizeVariants, fitNote, productName, productId, price, outOfStock, stock, image }: Props) {
+export default function ProductOptions({ colours, colourHexMap, colorName, colorVariants, locale = 'en', sizes, sizeVariants, fitNote, productName, productId, price, outOfStock, stock, image, children }: Props) {
   const copy = getDictionary(locale).product;
   const { selectedColour, setSelectedColour, selectedSize, setSelectedSize, qty, setQty } = useProductSelection();
   const { format } = useCurrency();
@@ -321,6 +322,8 @@ export default function ProductOptions({ colours, colourHexMap, colorName, color
           <NotifyWhenBack productId={productId} />
         </div>
       )}
+
+      {children}
 
       {/* UK shoppers: dispatched from Derry, so nothing to pay at the border. */}
       <UKShipBadge />

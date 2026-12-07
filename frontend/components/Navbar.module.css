@@ -1,10 +1,8 @@
 .nav {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: center;
-  /* Symmetric breathing room so the menu and the cart icons never crowd the
-     centred logo — scales with viewport, min 24px even on tight desktops. */
-  column-gap: clamp(24px, 4vw, 56px);
+  column-gap: clamp(16px, 2.4vw, 36px);
   padding: 15px 44px;
   background: var(--warm-white);
   transition: padding 0.25s ease;
@@ -17,10 +15,14 @@
 /* ── Grid columns ─────────────────────────────────── */
 
 .navLeft {
+  display: flex;
+  align-items: center;
   justify-self: start;
 }
 
 .navCenter {
+  min-width: 0;
+  width: 100%;
   justify-self: center;
 }
 
@@ -195,6 +197,7 @@
 
 .searchForm {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -209,6 +212,7 @@
 
 .searchInput {
   flex: 1;
+  min-width: 0;
   background: none;
   border: none;
   outline: none;
@@ -235,8 +239,8 @@
   .desktopNav {
     display: flex;
     align-items: center;
-    /* Ample, calm spacing between nav items — considered, not crowded. */
-    gap: 34px;
+    justify-content: center;
+    gap: clamp(16px, 2.2vw, 30px);
   }
 }
 
@@ -261,37 +265,92 @@
   border-bottom-color: var(--dark);
 }
 
-/* ── Hamburger — hidden on desktop ─────────────────── */
-
-@media (min-width: 1024px) {
-  .hamburger { display: none; }
+.compactShop {
+  position: relative;
 }
 
-/* ── Mobile ───────────────────────────────────────── */
+.compactShop summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.compactShop summary::-webkit-details-marker {
+  display: none;
+}
+
+.compactShop[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.shopDropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: max-content;
+  min-width: 180px;
+  max-width: 260px;
+  max-height: min(60vh, 360px);
+  overflow: auto;
+  background: var(--warm-white);
+  border: 1px solid var(--border);
+  z-index: 200;
+}
+
+.shopDropdown .dropItem {
+  overflow-wrap: anywhere;
+}
+
+.wideShop,
+.wideCategory {
+  display: none;
+}
+
+@media (min-width: 1440px) {
+  .compactShop { display: none; }
+  .wideShop,
+  .wideCategory { display: block; }
+  .wideCategory {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hamburger,
+  .mobileSearch { display: none; }
+}
+
+/* Equal outer tracks keep the wordmark centred between pairs of touch targets. */
+@media (max-width: 1023px) {
+  .nav {
+    grid-template-columns: minmax(88px, 1fr) auto minmax(88px, 1fr);
+    column-gap: clamp(4px, 1.5vw, 16px);
+  }
+
+  .desktopOnly { display: none; }
+}
 
 @media (max-width: 767px) {
   .nav {
-    padding: 16px 20px;
+    padding: 12px clamp(8px, 3vw, 20px);
   }
   .scrolled {
-    padding: 10px 20px;
+    padding-block: 10px;
   }
   .logoText {
-    font-size: 23px;
-    letter-spacing: 3.5px;
-    padding-right: 3px;
+    font-size: clamp(18px, 5.9vw, 23px);
+    letter-spacing: clamp(1.4px, 0.65vw, 3.5px);
+    padding-right: 0;
   }
   .logoSub {
     display: none;
   }
   .navRight {
     gap: 0;
-  }
-  .navLeft {
-    min-width: 44px;
-  }
-  /* Search + Account live in the hamburger drawer on mobile */
-  .desktopOnly {
-    display: none;
   }
 }

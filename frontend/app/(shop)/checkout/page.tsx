@@ -327,6 +327,7 @@ export default function CheckoutPage() {
   const prefillVersion = customer?._id || 'guest';
   const [discountError, setDiscountError] = useState('');
   const [appliedCode, setAppliedCode] = useState('');
+  const [summaryExpanded, setSummaryExpanded] = useState(false);
 
   // Refs so updateIntent always reads current values without triggering effects
   const paymentIntentIdRef = useRef('');
@@ -588,6 +589,8 @@ export default function CheckoutPage() {
     );
   }
 
+  const displayTotal = summary ? `${summary.currencySymbol ?? '€'}${summary.total.toFixed(2)}` : '—';
+
   return (
     <main className={styles.page}>
       <h1 className={styles.heading}>{copy.title}</h1>
@@ -599,7 +602,9 @@ export default function CheckoutPage() {
             // Faster checkout for returning customers — pre-fills email
             // and address from the Customer record. Hidden when already
             // signed in to avoid confusion.
-            <GoogleCheckoutSignIn onSignedIn={refreshCustomer} />
+            <div className={styles.returningCustomer}>
+              <GoogleCheckoutSignIn onSignedIn={refreshCustomer} />
+            </div>
           )}
           {intentError && (
             <div className={styles.intentError}>
@@ -694,9 +699,22 @@ export default function CheckoutPage() {
         </div>
 
         {/* Right — order summary */}
-        <aside className={styles.summaryCol}>
-          <section className={styles.section}>
-            <h2 className={styles.sectionTitle}>{copy.orderSummary}</h2>
+        <aside className={styles.summaryCol} data-summary-expanded={summaryExpanded}>
+          <button
+            type="button"
+            className={styles.summaryToggle}
+            aria-expanded={summaryExpanded}
+            aria-controls="checkout-order-summary"
+            onClick={() => setSummaryExpanded(expanded => !expanded)}
+          >
+            <span>{copy.orderSummary}</span>
+            <span className={styles.summaryTotal}>
+              <span className={styles.visuallyHidden}>{copy.total} </span>{displayTotal}
+            </span>
+            <span className={styles.summaryChevron} aria-hidden="true" />
+          </button>
+          <section className={styles.section} id="checkout-order-summary">
+            <h2 className={`${styles.sectionTitle} ${styles.summaryTitle}`}>{copy.orderSummary}</h2>
             <ul className={styles.itemList}>
               {(summary?.items ?? cart).map((item, i) => (
                 <li key={i} className={styles.item}>
@@ -723,6 +741,7 @@ export default function CheckoutPage() {
                 className={styles.discountInput}
                 value={discountInput}
                 onChange={(e) => setDiscountInput(e.target.value)}
+                aria-label="Discount code"
                 placeholder="Discount code"
                 onKeyDown={(e) => e.key === 'Enter' && applyDiscount()}
               />
@@ -758,7 +777,7 @@ export default function CheckoutPage() {
                 </div>
                 <div className={`${styles.totalRow} ${styles.grandTotal}`}>
                   <span>{copy.total}</span>
-                  <span>{summary.currencySymbol ?? '€'}{summary.total.toFixed(2)}</span>
+                  <span>{displayTotal}</span>
                 </div>
               </div>
             )}

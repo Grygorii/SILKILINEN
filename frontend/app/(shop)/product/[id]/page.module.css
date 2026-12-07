@@ -155,12 +155,8 @@
   gap: 10px;
 }
 
-.priceWithNotes {
-  margin-bottom: 8px;
-}
-
 .buyingNotes {
-  margin-bottom: var(--s-5);
+  margin-block: var(--s-3) 0;
   color: var(--dark);
   font-size: 13px;
   line-height: 1.55;
@@ -170,8 +166,16 @@
   margin: 0;
 }
 
-.buyingNotes .deliveryHeading {
-  margin-top: 8px;
+.deliveryHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--s-3);
+  margin-top: var(--s-2);
+}
+
+.deliveryHeading {
   font-weight: 500;
 }
 
@@ -182,8 +186,9 @@
 }
 
 .buyingNotes a {
-  display: inline-block;
-  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   color: var(--dark);
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -237,6 +242,16 @@
     position: static;
   }
   .productName { font-size: clamp(30px, 8.5vw, 36px); }
+}
+
+@media (max-width: 600px) {
+  .galleryCol {
+    --product-gallery-ratio: 1 / 1;
+    --product-gallery-media-fit: contain;
+  }
+
+  .price { margin-bottom: var(--s-4); }
+  .buyingNotes { margin-top: var(--s-2); }
 }
 
 @media (max-width: 480px) {

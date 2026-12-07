@@ -23,6 +23,7 @@
   right: 0;
   width: min(480px, 92vw);
   height: 100%;
+  height: 100dvh;
   background: var(--warm-white);
   z-index: 10001;
   transform: translateX(100%);
@@ -41,7 +42,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 22px 24px;
+  padding: 14px 24px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
@@ -86,15 +87,17 @@
   background: var(--color-surface);
 }
 
-/* ─── Line items ───────────────────────────────────────────────────────────── */
+/* ─── Items and delivery ────────────────────────────────────────────────────── */
 
-.items {
-  flex: 1;
+.content {
+  /* Keep checkout near short bags and make room for it when the items overflow. */
+  flex: 0 1 auto;
   min-height: 0;
   min-width: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 8px 24px;
+  padding: 0 24px 20px;
+  scroll-padding: 12px 0;
 }
 
 .item {
@@ -104,10 +107,6 @@
   gap: 16px;
   padding: 20px 0;
   border-bottom: 1px solid var(--border);
-}
-
-.item:last-child {
-  border-bottom: none;
 }
 
 /* Thumbnail — 4:5 portrait ratio */
@@ -123,16 +122,24 @@
 .itemInfo {
   flex: 1;
   min-width: 0;
-  padding-top: 2px;
+}
+
+.itemIntro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: start;
+  gap: 4px;
+  margin-bottom: 4px;
 }
 
 .itemName {
   font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 17px;
+  font-size: 19px;
   font-weight: 400;
   color: var(--dark);
   line-height: 1.3;
-  margin-bottom: 5px;
+  margin-bottom: 2px;
+  overflow-wrap: anywhere;
   /* Clamp to 2 lines */
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -143,8 +150,8 @@
 .itemDetails {
   font-size: 13px;
   color: var(--muted);
-  margin-bottom: 8px;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 /* Sub-list under a bundle cart line — shows the included products read-only
@@ -152,7 +159,7 @@
 .bundleList {
   list-style: none;
   padding: 0;
-  margin: -4px 0 8px;
+  margin: 3px 0 0;
   font-size: 12px;
   color: var(--muted);
   line-height: 1.5;
@@ -161,12 +168,12 @@
   content: '— ';
 }
 
-/* Price row — price left, remove × right */
-.itemPriceRow {
+.itemPurchase {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
 }
 
 .itemPrice {
@@ -175,6 +182,7 @@
   color: var(--dark);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.1px;
+  white-space: nowrap;
 }
 
 .remove {
@@ -201,7 +209,7 @@
 .stockNote {
   font-size: 11px;
   color: var(--muted);
-  margin-bottom: 8px;
+  margin-top: 6px;
   letter-spacing: 0.2px;
 }
 
@@ -210,8 +218,9 @@
 .stepperWrap {
   display: inline-flex;
   align-items: stretch;
+  flex-shrink: 0;
   border: 1px solid var(--color-line-control);
-  height: 44px;
+  border-radius: var(--radius-control);
 }
 
 .stepBtn {
@@ -245,7 +254,7 @@
 }
 
 .stepVal {
-  width: 44px;
+  width: 32px;
   height: 44px;
   text-align: center;
   font-size: 13px;
@@ -273,44 +282,97 @@
   letter-spacing: 0.5px;
 }
 
-.emptySub {
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 1.6;
-  margin-bottom: 32px;
-  font-style: italic;
-}
-
-/* Sized container so the Button primitive doesn't stretch full-width
-   inside the empty-cart message. */
 .shopBtnWrap {
   display: inline-block;
-  width: 220px;
+  width: min(220px, 100%);
 }
 
-/* ─── Footer ──────────────────────────────────────────────────────────────── */
+/* ─── Delivery ────────────────────────────────────────────────────────────── */
 
-.footer {
+.delivery {
+  padding-top: 6px;
+}
+
+.deliverySummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.deliverySummary::-webkit-details-marker {
+  display: none;
+}
+
+.deliveryHeading {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.deliveryTitle {
+  color: var(--dark);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.deliveryEstimate {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.deliveryAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--dark);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.deliveryAction svg {
   flex-shrink: 0;
-  max-height: 72dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 16px 24px 24px;
-  border-top: 1px solid var(--border);
-  background: var(--warm-white);
 }
 
-/* Free shipping progress */
+.deliveryDisclosure[open] .deliveryAction svg {
+  transform: rotate(180deg);
+}
+
+.deliveryDisclosure:not([open]) .deliveryControls {
+  display: none;
+}
+
 .freeShipping {
-  margin-bottom: 14px;
+  display: grid;
+  gap: 6px;
+}
+
+.freeShipping,
+.freeShippingMet {
+  margin-top: 6px;
+  padding: 10px 12px;
+  background: var(--color-surface);
+  color: var(--dark);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.freeShippingMet {
+  color: var(--color-success);
 }
 
 .freeShippingBar {
   height: 3px;
-  background: var(--border);
+  background: var(--color-line-control);
   border-radius: 2px;
   overflow: hidden;
-  margin-bottom: 6px;
 }
 
 .freeShippingFill {
@@ -320,64 +382,36 @@
   transition: width 0.4s ease;
 }
 
-.freeShippingText {
-  font-size: 11px;
-  color: var(--muted);
-  letter-spacing: 0.2px;
-  text-align: center;
-}
-
-.freeShippingMet {
-  font-size: 11px;
-  color: var(--color-success);
-  text-align: center;
-  letter-spacing: 0.3px;
-  margin-bottom: 14px;
-}
-
-/* Totals */
 .totals {
-  margin-bottom: 16px;
+  display: grid;
+  gap: 5px;
+  margin: 14px 0 0;
 }
 
 .totalRow {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  gap: 12px;
   font-size: 13px;
   color: var(--muted);
-  margin-bottom: 6px;
   font-variant-numeric: tabular-nums;
 }
 
-/* Final total — prominent */
-.totalRowFinal {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-size: 17px;
+.totalRow dd {
+  margin: 0;
   font-weight: 500;
   color: var(--dark);
-  letter-spacing: 0.3px;
-  font-variant-numeric: tabular-nums;
-  padding-top: 10px;
-  margin-top: 4px;
-  border-top: 1px solid var(--border);
-}
-
-/* Checkout button now uses the Button primitive — only spacing remains. */
-.footer > button {
-  margin-bottom: var(--s-3, 12px);
 }
 
 .deliveryControls {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .deliveryControls label {
-  flex: 1;
   min-width: 0;
 }
 
@@ -402,7 +436,7 @@
 }
 
 .basketStatus {
-  margin: 0 0 10px;
+  margin: 0;
   color: var(--muted);
   font-size: 12px;
   line-height: 1.5;
@@ -410,28 +444,74 @@
 
 .basketStatus:empty { display: none; }
 
-.basketStatus button {
-  display: inline-block;
-  padding: 0 5px;
+.deliveryStatus {
+  margin-top: 8px;
+}
+
+.deliveryStatus button {
+  min-height: 44px;
+  padding: 0;
   color: var(--dark);
   text-decoration: underline;
 }
 
+.ukBadgeRow {
+  display: flex;
+  margin: 0 0 8px;
+}
+
+.ukBadgeRow:empty {
+  display: none;
+}
+
+/* ─── Checkout actions ────────────────────────────────────────────────────── */
+
+.footer {
+  flex-shrink: 0;
+  max-height: 60dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 24px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--warm-white);
+}
+
+.totalRowFinal {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.totalRowFinal span:last-child {
+  white-space: nowrap;
+}
+
 .emailBasket {
-  margin-bottom: 12px;
   font-size: 13px;
 }
 
 .emailBasket summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   min-height: 44px;
   cursor: pointer;
-  padding: 12px 0;
+  padding: 6px 0;
   text-align: center;
   text-decoration: underline;
+  text-underline-offset: 3px;
   list-style: none;
 }
 
 .emailBasket summary::-webkit-details-marker { display: none; }
+.emailBasket:not([open]) > :not(summary) { display: none; }
+.emailBasket > .basketStatus:not(:empty) { margin-bottom: 8px; }
 .emailFields { display: flex; gap: 8px; margin-bottom: 8px; }
 .emailFields input { flex: 1; min-width: 0; }
 .emailFields button {
@@ -456,16 +536,20 @@
 /* ─── Responsive ───────────────────────────────────────────────────────────── */
 
 @media (max-width: 480px) {
-  .header {
-    padding: 18px 20px;
+  .panel {
+    width: 100vw;
   }
 
-  .items {
-    padding: 4px 20px;
+  .header {
+    padding: 8px 16px;
+  }
+
+  .content {
+    padding: 0 16px 16px;
   }
 
   .footer {
-    padding: 14px 20px calc(20px + env(safe-area-inset-bottom));
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
   }
 
   .itemImg {
@@ -476,41 +560,22 @@
 
   .item {
     gap: 12px;
+    padding: 16px 0;
   }
 
   .itemName {
-    font-size: 15px;
+    font-size: 17px;
   }
 
-  .checkout {
-    height: 56px;
+  .deliveryControls {
+    grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 360px) {
-  .panel {
-    width: 100vw;
-  }
-
   .itemImg {
     flex-basis: 56px;
     width: 56px;
     height: 70px;
   }
-}
-
-/* UK reassurance, between the totals and CHECKOUT. Centred over the button it
-   sits above rather than left-aligned with the totals, so it reads as part of
-   the decision rather than as another line of arithmetic.
-   A wrapper rather than a className on the badge: the badge is inline-flex, so
-   centring it is the PARENT's job, and overriding a component's own single
-   class from another module would come down to bundle order. */
-.ukBadgeRow {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 12px;
-}
-/* No badge, no gap. */
-.ukBadgeRow:empty {
-  display: none;
 }

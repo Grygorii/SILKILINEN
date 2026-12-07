@@ -1,7 +1,7 @@
 import type { PageLocale } from './i18n';
 
 const en = {
-  country: 'Delivery country', service: 'Delivery service', arrival: 'Estimated arrival',
+  country: 'Delivery country', service: 'Delivery service', arrival: 'Estimated arrival', changeDelivery: 'Change',
   days: 'business days', day: 'business day', free: 'Free', discount: 'Discount', total: 'Estimated total',
   estimating: 'Getting delivery estimate…', estimateFailed: 'Delivery estimate unavailable. Check your items or try again.',
   retry: 'Try again', emailAction: 'Email me my basket', emailLabel: 'Email address', send: 'Send link',
@@ -17,7 +17,7 @@ const en = {
 export const basketCopy: Record<PageLocale, typeof en> = {
   en,
   de: {
-    country: 'Lieferland', service: 'Versandart', arrival: 'Voraussichtliche Lieferung',
+    country: 'Lieferland', service: 'Versandart', arrival: 'Voraussichtliche Lieferung', changeDelivery: 'Ändern',
     days: 'Werktage', day: 'Werktag', free: 'Kostenlos', discount: 'Rabatt', total: 'Voraussichtliche Gesamtsumme',
     estimating: 'Versandkosten werden berechnet…', estimateFailed: 'Versandkosten sind derzeit nicht verfügbar. Prüfen Sie Ihre Artikel oder versuchen Sie es erneut.',
     retry: 'Erneut versuchen', emailAction: 'Warenkorb per E-Mail senden', emailLabel: 'E-Mail-Adresse', send: 'Link senden',
@@ -30,7 +30,7 @@ export const basketCopy: Record<PageLocale, typeof en> = {
     review: 'Preise und Verfügbarkeit werden an der Kasse geprüft.',
   },
   fr: {
-    country: 'Pays de livraison', service: 'Mode de livraison', arrival: 'Livraison estimée',
+    country: 'Pays de livraison', service: 'Mode de livraison', arrival: 'Livraison estimée', changeDelivery: 'Modifier',
     days: 'jours ouvrés', day: 'jour ouvré', free: 'Gratuite', discount: 'Remise', total: 'Total estimé',
     estimating: 'Calcul de la livraison…', estimateFailed: 'Estimation indisponible. Vérifiez vos articles ou réessayez.',
     retry: 'Réessayer', emailAction: 'M’envoyer mon panier', emailLabel: 'Adresse e-mail', send: 'Envoyer le lien',
@@ -43,7 +43,7 @@ export const basketCopy: Record<PageLocale, typeof en> = {
     review: 'Les prix et la disponibilité sont vérifiés au moment du paiement.',
   },
   it: {
-    country: 'Paese di consegna', service: 'Metodo di consegna', arrival: 'Consegna prevista',
+    country: 'Paese di consegna', service: 'Metodo di consegna', arrival: 'Consegna prevista', changeDelivery: 'Modifica',
     days: 'giorni lavorativi', day: 'giorno lavorativo', free: 'Gratuita', discount: 'Sconto', total: 'Totale stimato',
     estimating: 'Calcolo della consegna…', estimateFailed: 'Stima non disponibile. Controlla gli articoli o riprova.',
     retry: 'Riprova', emailAction: 'Inviami il carrello via e-mail', emailLabel: 'Indirizzo e-mail', send: 'Invia il link',
@@ -56,7 +56,7 @@ export const basketCopy: Record<PageLocale, typeof en> = {
     review: 'Prezzi e disponibilità vengono verificati al pagamento.',
   },
   es: {
-    country: 'País de entrega', service: 'Método de envío', arrival: 'Entrega estimada',
+    country: 'País de entrega', service: 'Método de envío', arrival: 'Entrega estimada', changeDelivery: 'Cambiar',
     days: 'días laborables', day: 'día laborable', free: 'Gratis', discount: 'Descuento', total: 'Total estimado',
     estimating: 'Calculando el envío…', estimateFailed: 'No hay una estimación disponible. Revisa tus productos o vuelve a intentarlo.',
     retry: 'Reintentar', emailAction: 'Envíame mi cesta por correo', emailLabel: 'Correo electrónico', send: 'Enviar enlace',

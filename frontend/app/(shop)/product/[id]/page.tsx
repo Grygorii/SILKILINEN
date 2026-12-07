@@ -374,38 +374,12 @@ export default async function ProductPage({ params, searchParams }: {
 
               <QualityMarks composition={product.materialComposition} momme={product.momme} locale={locale} />
 
-              <p className={buyingNotes ? `${styles.price} ${styles.priceWithNotes}` : styles.price}>
+              <p className={styles.price}>
                 <Price eur={Number(product.price)} className={product.compareAtPrice && product.compareAtPrice > product.price ? styles.priceSale : ''} />
                 {product.compareAtPrice && product.compareAtPrice > product.price && (
                   <Price eur={Number(product.compareAtPrice)} className={styles.priceCompare} />
                 )}
               </p>
-
-              {buyingNotes && (
-                <div className={styles.buyingNotes}>
-                  <p>{buyingNotes.included}</p>
-                  {irelandMethods.length > 0 && (
-                    <>
-                      <p className={styles.deliveryHeading}>{buyingNotes.delivery}</p>
-                      <ul className={styles.deliveryMethods}>
-                        {irelandMethods.map(method => {
-                          const free = method.cost === 0 || (method.freeThreshold !== null && Number(product.price) >= method.freeThreshold);
-                          const estimate = method.deliveryMin === method.deliveryMax
-                            ? method.deliveryMin
-                            : `${method.deliveryMin}–${method.deliveryMax}`;
-                          return (
-                            <li key={method.id}>
-                              {method.label} · {free ? basketCopy[locale].free : <Price eur={method.cost} />}
-                              {' · '}{estimate} {estimate === 1 ? basketCopy[locale].day : basketCopy[locale].days}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </>
-                  )}
-                  <a href={localeHref(locale, '/shipping')}>{buyingNotes.rates}</a>
-                </div>
-              )}
 
               <ProductOptions
                 fitNote={product.fitNote}
@@ -437,7 +411,35 @@ export default async function ProductPage({ params, searchParams }: {
                 outOfStock={outOfStock}
                 stock={total ?? undefined}
                 image={galleryImages[0]?.url}
-              />
+              >
+                {buyingNotes && (
+                  <div className={styles.buyingNotes}>
+                    <p>{buyingNotes.included}</p>
+                    <div className={styles.deliveryHeader}>
+                      {irelandMethods.length > 0 && (
+                        <p className={styles.deliveryHeading}>{buyingNotes.delivery}</p>
+                      )}
+                      <a href={localeHref(locale, '/shipping')}>{buyingNotes.rates}</a>
+                    </div>
+                    {irelandMethods.length > 0 && (
+                      <ul className={styles.deliveryMethods}>
+                        {irelandMethods.map(method => {
+                          const free = method.cost === 0 || (method.freeThreshold !== null && Number(product.price) >= method.freeThreshold);
+                          const estimate = method.deliveryMin === method.deliveryMax
+                            ? method.deliveryMin
+                            : `${method.deliveryMin}–${method.deliveryMax}`;
+                          return (
+                            <li key={method.id}>
+                              {method.label} · {free ? basketCopy[locale].free : <Price eur={method.cost} />}
+                              {' · '}{estimate} {estimate === 1 ? basketCopy[locale].day : basketCopy[locale].days}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </ProductOptions>
 
               {/* Story sentence — below Add to Bag so CTA is always above fold */}
               {snippet && (

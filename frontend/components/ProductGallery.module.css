@@ -73,7 +73,7 @@
 
 .imageWrap {
   position: relative; /* anchor for next/image fill */
-  aspect-ratio: 4 / 5;
+  aspect-ratio: var(--product-gallery-ratio, 4 / 5);
   width: 100%;
   background: var(--cream);
   overflow: hidden;
@@ -91,12 +91,12 @@
 .heroImg {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: var(--product-gallery-media-fit, cover);
   display: block;
 }
 
 .placeholder {
-  aspect-ratio: 4 / 5;
+  aspect-ratio: var(--product-gallery-ratio, 4 / 5);
   width: 100%;
   background: var(--cream);
 }
@@ -104,7 +104,7 @@
 /* ── Video ────────────────────────────────────────── */
 
 .videoWrap {
-  aspect-ratio: 4 / 5;
+  aspect-ratio: var(--product-gallery-ratio, 4 / 5);
   width: 100%;
   background: var(--dark);
   display: flex;
@@ -116,7 +116,7 @@
 .heroVideo {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: var(--product-gallery-media-fit, cover);
 }
 
 /* ── Heart button (no circle, floating) ───────────── */

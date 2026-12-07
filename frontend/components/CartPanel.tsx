@@ -148,107 +148,97 @@ export default function CartPanel({ isOpen, onClose }: Props) {
           </button>
         </div>
 
-        {/* ── Line items ── */}
-        <div className={styles.items}>
-          {cart.length === 0 ? (
+        {cart.length === 0 ? (
+          <div className={styles.content}>
             <div className={styles.empty}>
               <p className={styles.emptyTitle}>{copy.cart.empty}</p>
               <div className={styles.shopBtnWrap}>
-                {/* This used to call onClose alone: the label promised the
-                    collection and the button only dismissed the drawer, so
-                    from any page that is not the shop it was a dead end
-                    wearing a call to action. */}
                 <Button variant="secondary" onClick={() => { onClose(); router.push(localeHref(locale, '/shop')); }}>
                   {copy.cart.continueShopping}
                 </Button>
               </div>
             </div>
-          ) : (
-            cart.map((item, index) => {
+          </div>
+        ) : (
+          <BasketDelivery locale={locale} active={isOpen} actions={
+            <>
+              <Button onClick={() => { onClose(); router.push(localeHref(locale, '/checkout')); }}>
+                {copy.cart.checkout.toUpperCase()}
+              </Button>
+              {isOpen && <EmailBasketForm locale={locale} />}
+              <p className={styles.trust}>
+                <Lock size={11} strokeWidth={1.5} aria-hidden="true" />
+                {copy.cart.secure} · Stripe
+              </p>
+            </>
+          }>
+            {cart.map((item, index) => {
               const maxQty = Math.min(item.stock ?? 10, 10);
               const atStockLimit = item.stock !== undefined && item.stock < 10 && item.quantity >= maxQty;
               const isBundle = !!item.bundleId;
               return (
                 <div key={index} className={styles.item}>
-                  {/* Thumbnail — 4:5 portrait */}
                   <div className={styles.itemImg}>
                     <ProductImage src={item.image} alt={item.name} variant="cart" />
                   </div>
-
-                  {/* Info column */}
                   <div className={styles.itemInfo}>
-                    <p className={styles.itemName}>{item.name}</p>
-                    {isBundle ? (
-                      <>
-                        <p className={styles.itemDetails}>{copy.cart.bundle}</p>
-                        {item.includedProducts && item.includedProducts.length > 0 && (
-                          <ul className={styles.bundleList}>
-                            {item.includedProducts.map((c, i) => (
-                              <li key={i}>{c.name}</li>
-                            ))}
-                          </ul>
+                    <div className={styles.itemIntro}>
+                      <div>
+                        <p className={styles.itemName}>{item.name}</p>
+                        {isBundle ? (
+                          <>
+                            <p className={styles.itemDetails}>{copy.cart.bundle}</p>
+                            {item.includedProducts && item.includedProducts.length > 0 && (
+                              <ul className={styles.bundleList}>
+                                {item.includedProducts.map((c, i) => (
+                                  <li key={i}>{c.name}</li>
+                                ))}
+                              </ul>
+                            )}
+                          </>
+                        ) : (
+                          <p className={styles.itemDetails}>
+                            {item.colour}{item.size ? ` / ${item.size}` : ''}
+                          </p>
                         )}
-                      </>
-                    ) : (
-                      <p className={styles.itemDetails}>
-                        {item.colour}{item.size ? ` / ${item.size}` : ''}
-                      </p>
-                    )}
-
-                    {/* Price row — price left, remove × right */}
-                    <div className={styles.itemPriceRow}>
-                      <p className={styles.itemPrice}>{format(item.price * item.quantity)}</p>
+                      </div>
                       <button
+                        type="button"
                         className={styles.remove}
                         onClick={() => removeFromCart(index)}
                         aria-label={`${copy.cart.remove}: ${item.name}`}
                       >
-                        <X size={13} strokeWidth={1.5} />
+                        <X size={15} strokeWidth={1.5} />
                       </button>
                     </div>
-
+                    <div className={styles.itemPurchase}>
+                      <p className={styles.itemPrice}>{format(item.price * item.quantity)}</p>
+                      <div className={styles.stepperWrap}>
+                        <button
+                          type="button"
+                          className={styles.stepBtn}
+                          onClick={() => updateQuantity(index, -1)}
+                          disabled={item.quantity <= 1}
+                          aria-label={copy.product.decrease}
+                        >−</button>
+                        <span className={styles.stepVal}>{item.quantity}</span>
+                        <button
+                          type="button"
+                          className={styles.stepBtn}
+                          onClick={() => updateQuantity(index, 1)}
+                          disabled={item.quantity >= maxQty}
+                          aria-label={copy.product.increase}
+                        >+</button>
+                      </div>
+                    </div>
                     {atStockLimit && (
                       <p className={styles.stockNote}>{copy.cart.onlyAvailable.replace('{count}', String(item.stock))}</p>
                     )}
-
-                    {/* Quantity stepper */}
-                    <div className={styles.stepperWrap}>
-                      <button
-                        className={styles.stepBtn}
-                        onClick={() => updateQuantity(index, -1)}
-                        disabled={item.quantity <= 1}
-                        aria-label={copy.product.decrease}
-                      >−</button>
-                      <span className={styles.stepVal}>{item.quantity}</span>
-                      <button
-                        className={styles.stepBtn}
-                        onClick={() => updateQuantity(index, 1)}
-                        disabled={item.quantity >= maxQty}
-                        aria-label={copy.product.increase}
-                      >+</button>
-                    </div>
                   </div>
                 </div>
               );
-            })
-          )}
-        </div>
-
-        {/* ── Sticky footer ── */}
-        {cart.length > 0 && (
-          <div className={styles.footer}>
-            <BasketDelivery locale={locale} active={isOpen} />
-            <Button onClick={() => { onClose(); router.push(localeHref(locale, '/checkout')); }}>
-              {copy.cart.checkout.toUpperCase()}
-            </Button>
-
-            {isOpen && <EmailBasketForm locale={locale} />}
-
-            <p className={styles.trust}>
-              <Lock size={11} strokeWidth={1.5} aria-hidden="true" />
-              {copy.cart.secure} · Stripe
-            </p>
-          </div>
+            })}
+          </BasketDelivery>
         )}
       </div>
     </>,
