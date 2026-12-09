@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 
+import { adminApiScopes } from './lib/adminApiRouting';
+
+const studioSource = `/api/studio/:scope(${adminApiScopes.join('|')})/:path*`;
+
 const isDev = process.env.NODE_ENV === 'development';
 
 // Origin of the backend API (every fetch goes here) — read at build so the CSP
@@ -70,11 +74,21 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async rewrites() {
+    return apiOrigin ? [{ source: studioSource, destination: `${apiOrigin}/api/:scope/:path*` }] : [];
+  },
   async headers() {
     return [
       {
         source: '/(.*)',
         headers: securityHeaders,
+      },
+      {
+        source: '/api/studio/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'private, no-store' },
+          { key: 'Vercel-CDN-Cache-Control', value: 'no-store' },
+        ],
       },
     ];
   },

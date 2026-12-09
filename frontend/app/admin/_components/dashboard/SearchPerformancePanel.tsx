@@ -31,7 +31,7 @@ export default function SearchPerformancePanel() {
   return <section className={styles.section}>
     <div className={styles.healthHeader}><h2 className={styles.sectionTitle}>Search performance · evidence before action</h2><button className={styles.healthRefreshBtn} onClick={() => { setLoading(true); setError(''); setRevision(value => value + 1); }} disabled={loading}>{loading ? 'Loading…' : 'Refresh'}</button></div>
     {error && <p role="alert">{error} Existing figures, if shown, are from the previous successful fetch.</p>}
-    {data && !data.connected && <p style={{ marginTop: 12 }}>Search Console is not connected. {data.configured && <a href={`${API}/api/admin/google/search-console/connect`}>Connect Search Console</a>}</p>}
+    {data && !data.connected && <p style={{ marginTop: 12 }}>Search Console is not connected. {data.configured && <a href="/api/studio/admin/google/search-console/connect">Connect Search Console</a>}</p>}
     {p && <>
       <p style={{ fontSize: 12, margin: '10px 0 16px', color: 'var(--admin-ink-muted)' }}>{p.range.startDate}–{p.range.endDate} · {p.range.days} inclusive days · Pacific dates · finalised web-search data.{p.previousRange && <> Compared with {p.previousRange.startDate}–{p.previousRange.endDate}.</>}</p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>{(['clicks','impressions','ctr','position'] as const).map(key => <div key={key} style={{ flex: 1, minWidth: 145, padding: 16, border: '1px solid var(--admin-line)' }}>

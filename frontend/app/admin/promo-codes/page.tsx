@@ -188,7 +188,7 @@ export default function PromoCodesPage() {
   function exportCsv(ids: string[]) {
     if (ids.length === 0) return;
     const qs = encodeURIComponent(ids.join(','));
-    window.open(`${API}/api/promo-codes/export?ids=${qs}`, '_blank');
+    window.open(`/api/studio/promo-codes/export?ids=${qs}`, '_blank');
   }
 
   async function toggleStatus(c: PromoCode) {
