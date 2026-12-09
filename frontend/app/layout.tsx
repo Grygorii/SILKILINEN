@@ -5,7 +5,6 @@ import VercelAnalytics from "@/components/VercelAnalytics";
 import EventTracker from "@/components/EventTracker";
 import UTMCapture from "@/components/UTMCapture";
 import GoogleAuthProvider from "@/components/GoogleAuthProvider";
-import CsrfFetchPatch from "@/components/CsrfFetchPatch";
 import { CartProvider } from "@/context/CartContext";
 import { CurrencyProvider } from "@/context/CurrencyContext";
 import { safeJsonLd } from "@/lib/safeJsonLd";
@@ -260,7 +259,6 @@ export default async function RootLayout({
         />
       </head>
       <body>
-        <CsrfFetchPatch />
         <GoogleAuthProvider>
           <CookieConsentProvider>
             <CustomerProvider>
