@@ -75,6 +75,31 @@ afterAll(async () => {
 });
 
 describe('delivery check-in', () => {
+  it('enriches historical order items and keeps saved photos for deleted products', async () => {
+    const product = await Product.create({
+      name: 'Silk robe',
+      price: 89,
+      status: 'active',
+      images: [{ url: 'https://example.test/robe.jpg', isPrimary: true }],
+    });
+    const historicalPhoto = 'https://example.test/archived.jpg';
+    const saved = await order({ items: [
+      { productId: product._id, name: product.name },
+      { productId: new mongoose.Types.ObjectId(), name: 'Archived robe', image: historicalPhoto },
+    ] });
+    const response = await nativeFetch(`${base}/orders/${saved._id}`, { headers: { Cookie: admin } });
+
+    expect(response.status).toBe(200);
+    const { items } = await response.json();
+    expect(items[0]).toMatchObject({
+      productId: String(product._id),
+      image: 'https://example.test/robe.jpg',
+      catalogue: { _id: String(product._id), slug: 'silk-robe', status: 'active', isBundle: false },
+    });
+    expect(items[1].image).toBe(historicalPhoto);
+    expect(items[1].catalogue).toBeUndefined();
+  });
+
   it('uses the shipment date and shares one send between the job and admin', async () => {
     const now = new Date();
     const due = await order({ shippedAt: new Date(now - 21 * DAY) });

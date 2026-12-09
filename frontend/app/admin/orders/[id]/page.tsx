@@ -2,7 +2,10 @@
 
 import { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
+import Link from 'next/link';
 import AdminLayout from '@/components/AdminLayout';
+import { productHref } from '@/lib/urls';
 import { orderReference, type ShippingAddress } from '@/lib/orderDelivery';
 import OrderDeliveryAddress from '../_components/OrderDeliveryAddress';
 import styles from './page.module.css';
@@ -18,11 +21,23 @@ type StatusHistoryEntry = {
 
 type OrderItem = {
   name: string;
+  image?: string;
+  catalogue?: { _id: string; slug?: string; status: string; isBundle: boolean };
   price: number;
   colour: string;
   size: string;
   quantity: number;
 };
+
+function orderItemHref({ catalogue }: OrderItem) {
+  if (!catalogue) return null;
+  const { _id, slug, status, isBundle } = catalogue;
+  if (status === 'active' || (!isBundle && status === 'sold_out')) {
+    if (!isBundle) return productHref(catalogue);
+    if (slug) return `/bundles/${encodeURIComponent(slug)}`;
+  }
+  return isBundle ? `/admin/bundles/${_id}` : `/admin/products/${_id}`;
+}
 
 type RefundEntry = {
   stripeRefundId: string;
@@ -158,7 +173,7 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
       });
       const data = await res.json();
       if (res.ok) {
-        setOrder(data);
+        setOrder(current => ({ ...data, items: current?.items ?? data.items }));
         setStatusNote('');
         setStatusMsg('Status updated');
       } else {
@@ -233,7 +248,7 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
       });
       const data = await statusRes.json();
       if (statusRes.ok) {
-        setOrder(data);
+        setOrder(current => ({ ...data, items: current?.items ?? data.items }));
         setNewStatus('shipped');
         setStatusNote('');
         setTrackingMsg('Shipped ✓');
@@ -263,7 +278,7 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
       });
       const data = await res.json();
       if (res.ok) {
-        setOrder(data);
+        setOrder(current => ({ ...data, items: current?.items ?? data.items }));
         setRefundAmount('');
         setRefundReason('');
         setRefundMsg(`Refunded €${amount.toFixed(2)}`);
@@ -358,14 +373,31 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
                 </tr>
               </thead>
               <tbody>
-                {order.items.map((item, i) => (
-                  <tr key={i}>
-                    <td>{item.name}</td>
-                    <td className={styles.muted}>{[item.colour, item.size].filter(Boolean).join(' / ') || '—'}</td>
-                    <td>×{item.quantity}</td>
-                    <td>€{(item.price * item.quantity).toFixed(2)}</td>
-                  </tr>
-                ))}
+                {order.items.map((item, i) => {
+                  const href = orderItemHref(item);
+                  const label = (
+                    <>
+                      {item.image && (
+                        <Image className={styles.itemImage} src={item.image} alt="" width={42} height={52} unoptimized />
+                      )}
+                      <span>{item.name}</span>
+                    </>
+                  );
+                  return (
+                    <tr key={i}>
+                      <td>
+                        {href ? (
+                          <Link className={`${styles.itemProduct} ${styles.itemLink}`} href={href} target="_blank" rel="noopener noreferrer" prefetch={false}>
+                            {label}
+                          </Link>
+                        ) : <div className={styles.itemProduct}>{label}</div>}
+                      </td>
+                      <td className={styles.muted}>{[item.colour, item.size].filter(Boolean).join(' / ') || '—'}</td>
+                      <td>×{item.quantity}</td>
+                      <td>€{(item.price * item.quantity).toFixed(2)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
             <div className={styles.totalsBlock}>

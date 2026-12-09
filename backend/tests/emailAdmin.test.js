@@ -9,13 +9,14 @@ const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
+const User = require('../models/User');
 const Customer = require('../models/Customer');
 const EmailTemplate = require('../models/EmailTemplate');
 const EmailActivity = require('../models/EmailActivity');
 const { csrf } = require('../middleware/csrf');
 const adminEmails = require('../routes/adminEmails');
 const { catalog, SILK_CARE } = require('../services/emailCatalog');
-const { sendOrderConfirmation } = require('../services/email');
+const { sendOrderConfirmation, sendAdminOrderNotification } = require('../services/email');
 const { processEmailFollowUps } = require('../services/emailFollowUps');
 const { queueSilkCareFollowUps } = require('../services/silkCareFollowUp');
 
@@ -52,7 +53,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await Promise.all([Order.deleteMany(), Product.deleteMany(), Customer.deleteMany(), EmailTemplate.deleteMany(), EmailActivity.deleteMany()]);
+  await Promise.all([Order.deleteMany(), Product.deleteMany(), Customer.deleteMany(), User.deleteMany(), EmailTemplate.deleteMany(), EmailActivity.deleteMany()]);
   sendRequests.length = 0;
   failProvider = false;
   vi.stubEnv('RESEND_API_KEY', 'fixture-email-key');
@@ -101,6 +102,23 @@ describe('email admin', () => {
       expect.objectContaining({ recipient, status: 'sent', process: 'Payment', providerId: 'mail-2' }),
       expect.objectContaining({ recipient, status: 'failed', process: 'Payment' }),
     ]));
+  });
+
+  it('sends one separate new-order alert to each admin and excludes customers', async () => {
+    vi.stubEnv('ADMIN_EMAIL', ' OWNER@example.test ');
+    await User.collection.insertMany([
+      { email: 'owner@example.test', role: 'admin' },
+      { email: 'new-admin@example.test', role: 'admin' },
+      { email: recipient, role: 'customer' },
+    ]);
+    const order = await Order.create({ status: 'paid', customerEmail: recipient, total: 45 });
+
+    await sendAdminOrderNotification(order);
+
+    expect(sendRequests.map(message => message.to).sort()).toEqual([
+      'new-admin@example.test', 'owner@example.test',
+    ]);
+    expect(await EmailActivity.countDocuments({ key: 'admin-order', status: 'sent' })).toBe(2);
   });
 
   it('waits for activation and the configured delay, and claims each follow-up once', async () => {

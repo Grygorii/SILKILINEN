@@ -34,6 +34,7 @@ const orderSchema = new mongoose.Schema({
       _id: false,
     }],
     name: { type: String },
+    image: { type: String },
     price: { type: Number },
     colour: { type: String },
     size: { type: String },
