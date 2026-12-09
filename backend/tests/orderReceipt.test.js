@@ -151,6 +151,7 @@ describe('delivery check-in', () => {
     const shipped = await post(`/orders/${paid._id}/status`, { status: 'shipped', sendEmail: true }, admin, 'PUT');
     expect(shipped.ok).toBe(true);
     expect(await shipped.json()).toHaveProperty('shippedAt');
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0].message.subject).toContain('is on its way');
     expect(sent[0].message.html).toContain('https://example.test/track/fixture');
     const delivered = await post(`/orders/${paid._id}/status`, { status: 'delivered', sendEmail: true }, admin, 'PUT');
