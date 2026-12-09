@@ -1,3 +1,6 @@
+const { createHash } = require('node:crypto');
+const { setTimeout: delay } = require('node:timers/promises');
+const User = require('../models/User');
 const { fromAddress, sendTracked } = require('./emailDelivery');
 const { SILK_CARE } = require('./emailCatalog');
 const { sign: signUnsub } = require('../utils/unsubscribeSign');
@@ -1014,7 +1017,31 @@ const sendProcessingEmail = orderSender('order-processing', buildProcessingEmail
 const sendShippedEmail = orderSender('order-shipped', buildShippedEmail);
 const sendCancelledEmail = orderSender('order-cancelled', buildCancelledEmail);
 
-async function sendAdminOrderNotification(order) { await submitBuiltIn('admin-order', buildAdminOrderNotification(order)); }
+async function sendAdminOrderNotification(order) {
+  if (!process.env.RESEND_API_KEY) return;
+
+  // Fetch current admins so changes to the admin roster take effect on the next order.
+  const admins = await User.find({ role: 'admin' }).select('email').lean();
+  const recipients = new Set(
+    [process.env.ADMIN_EMAIL, ...admins.map(admin => admin.email)]
+      .map(email => email?.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const results = await Promise.allSettled([...recipients].map(async (recipient, index) => {
+    const recipientKey = createHash('sha256').update(recipient).digest('hex');
+    const message = buildAdminOrderNotification(order, recipient);
+    const options = { idempotencyKey: `admin-order/${order._id}/${recipientKey}` };
+    try {
+      return await submitBuiltIn('admin-order', message, options);
+    } catch (error) {
+      if (error.code !== 'rate_limit_exceeded') throw error;
+      await delay(1100 + 500 * index);
+      return submitBuiltIn('admin-order', message, options);
+    }
+  }));
+  const failed = results.filter(result => result.status === 'rejected').length;
+  if (failed) throw new Error(`New-order email failed for ${failed} admin recipient(s)`);
+}
 async function sendMagicLink(input) { await submitBuiltIn('magic-link', buildMagicLink(input)); }
 async function sendWelcome(input) { await submitBuiltIn('account-welcome', buildWelcome(input)); }
 async function sendNewsletterWelcome(input) { await submitBuiltIn('newsletter-welcome', buildNewsletterWelcome(input)); }

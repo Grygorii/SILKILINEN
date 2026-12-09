@@ -153,6 +153,26 @@
   border-bottom: none;
 }
 
+.itemProduct {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.itemImage {
+  flex: none;
+  border-radius: 4px;
+  object-fit: cover;
+  background: var(--admin-bg);
+}
+
+.itemLink {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .muted { color: var(--admin-ink-muted); }
 
 /* ── Totals ──────────────────────────────────────── */

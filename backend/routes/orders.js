@@ -6,6 +6,8 @@ router.param('id', (req, res, next, id) => {
 });
 const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 const Order = require('../models/Order');
+const Product = require('../models/Product');
+const Bundle = require('../models/Bundle');
 const { syncAfterOrderChange } = require('../services/customerOrders');
 const { escapeRegex } = require('../utils/customerIdentity');
 const { PURCHASE_STATUSES, netOrderSpend } = require('../utils/customerOrderStats');
@@ -272,8 +274,37 @@ router.get('/status-counts', requireAuth, async function(req, res) {
 // GET /api/orders/:id — single order full detail
 router.get('/:id', requireAuth, async function(req, res) {
   try {
-    const order = await Order.findById(req.params.id);
-    if (!order) return res.status(404).json({ error: 'Not found' });
+    const savedOrder = await Order.findById(req.params.id);
+    if (!savedOrder) return res.status(404).json({ error: 'Not found' });
+    const order = savedOrder.toJSON();
+
+    const productIds = order.items.map(item => item.productId).filter(Boolean);
+    const bundleIds = order.items.map(item => item.bundleId).filter(Boolean);
+    const [products, bundles] = await Promise.all([
+      productIds.length
+        ? Product.find({ _id: { $in: productIds } }).select('slug status image images').lean()
+        : [],
+      bundleIds.length
+        ? Bundle.find({ _id: { $in: bundleIds } }).select('slug status heroImage').lean()
+        : [],
+    ]);
+    const productsById = new Map(products.map(product => [String(product._id), product]));
+    const bundlesById = new Map(bundles.map(bundle => [String(bundle._id), bundle]));
+
+    for (const item of order.items) {
+      const product = productsById.get(String(item.productId));
+      const bundle = bundlesById.get(String(item.bundleId));
+      const listing = bundle || product;
+      if (!listing) continue;
+
+      const colourImage = item.colour && product?.images?.find(
+        image => image.associatedColour?.toLowerCase() === item.colour.toLowerCase(),
+      );
+      item.image ||= bundle?.heroImage?.url || colourImage?.url || product?.image
+        || product?.images?.find(image => image.isPrimary)?.url || product?.images?.[0]?.url;
+      item.catalogue = { _id: listing._id, slug: listing.slug, status: listing.status, isBundle: Boolean(bundle) };
+    }
+
     res.json(order);
   } catch (err) {
     console.error(err);

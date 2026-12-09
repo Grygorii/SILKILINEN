@@ -756,6 +756,7 @@ webhookRouter.post('/', express.raw({ type: 'application/json' }), async (req, r
             quantity: c.quantity || 1,
           })),
           name: i.name,
+          image: i.image,
           price: i.price,
           colour: i.colour,
           size: i.size,
@@ -960,10 +961,13 @@ webhookRouter.post('/', express.raw({ type: 'application/json' }), async (req, r
         ).catch(err => console.error('[checkoutV2] acquisitionSource write failed:', err.message));
       }
 
-      const [confRes] = await Promise.allSettled([
+      const [confRes, adminRes] = await Promise.allSettled([
         sendOrderConfirmation(order),
         sendAdminOrderNotification(order),
       ]);
+      if (adminRes.status === 'rejected') {
+        console.error('[checkoutV2] admin order notification failed', order._id, adminRes.reason?.name);
+      }
       // Stamp only when the confirmation actually sent, so a failed send is
       // retried by the next webhook redelivery (see the duplicate guard above).
       if (confRes.status === 'fulfilled' && confRes.value) {
