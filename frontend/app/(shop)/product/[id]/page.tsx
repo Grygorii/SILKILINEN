@@ -18,6 +18,7 @@ import Breadcrumbs from '@/components/Breadcrumbs';
 import { ProductSelectionProvider } from '@/components/ProductSelectionContext';
 import { AccordionGroup, AccordionItem } from '@/components/ui/Accordion';
 import ProductDelivery from '@/components/ProductDelivery';
+import HolidayDispatchNotice from '@/components/HolidayDispatchNotice';
 import FabricCare from '@/components/FabricCare';
 import QualityMarks from '@/components/QualityMarks';
 import { mommeReading, hasFabricDetail } from '@/lib/fabricCare';
@@ -440,6 +441,8 @@ export default async function ProductPage({ params, searchParams }: {
                   </div>
                 )}
               </ProductOptions>
+
+              <HolidayDispatchNotice locale={locale} />
 
               {/* Story sentence — below Add to Bag so CTA is always above fold */}
               {snippet && (
