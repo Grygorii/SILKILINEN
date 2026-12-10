@@ -18,6 +18,7 @@ import {
 import Button from '@/components/ui/Button';
 import GoogleCheckoutSignIn from '@/components/GoogleCheckoutSignIn';
 import UKShipBadge from '@/components/UKShipBadge';
+import HolidayDispatchNotice from '@/components/HolidayDispatchNotice';
 import styles from './page.module.css';
 import { byDeliveryCountryName, deliveryCountryName, type PublicDeliveryMethod } from '@/lib/deliveryCountries';
 import { useDeliveryCountries } from '@/lib/useFreeShipping';
@@ -594,6 +595,7 @@ export default function CheckoutPage() {
   return (
     <main className={styles.page}>
       <h1 className={styles.heading}>{copy.title}</h1>
+      <HolidayDispatchNotice locale={locale} />
 
       <div className={styles.layout}>
         {/* Left — address + payment */}

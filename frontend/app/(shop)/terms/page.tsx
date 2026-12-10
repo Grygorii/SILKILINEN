@@ -1,5 +1,6 @@
 import styles from '../legal.module.css';
 import { SITE } from '@/lib/i18n';
+import { HOLIDAY_DISPATCH_ACTIVE, holidayDispatchCopy } from '@/lib/holidayDispatch';
 
 export const metadata = {
   alternates: { canonical: `${SITE}/terms` },
@@ -57,7 +58,10 @@ export default function TermsPage() {
         <section className={styles.section}>
           <h2>4. Delivery</h2>
           <p>
-            We dispatch orders within 1–2 business days of payment confirmation. Estimated delivery times
+            {HOLIDAY_DISPATCH_ACTIVE
+              ? holidayDispatchCopy.en.message
+              : 'We dispatch orders within 1–2 business days of payment confirmation.'}{' '}
+            Estimated delivery times
             are shown at checkout. We are not responsible for delays caused by couriers, customs, or
             events outside our control. Risk passes to you on delivery.
           </p>
