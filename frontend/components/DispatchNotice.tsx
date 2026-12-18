@@ -26,7 +26,7 @@ export default function DispatchNotice() {
 
   if (!active) return null;
   return (
-    <aside style={{ background: '#eee6d8', color: '#30271c', textAlign: 'center', padding: '12px 5%', fontSize: 15, lineHeight: 1.45, fontWeight: 500 }}>
+    <aside style={{ background: 'var(--color-line)', color: 'var(--color-ink)', textAlign: 'center', padding: '12px 5%', fontSize: 15, lineHeight: 1.45, fontWeight: 500 }}>
       {messages[locale]}
     </aside>
   );
