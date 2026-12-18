@@ -62,7 +62,7 @@ function DeliveryChoices({ summary, disabled, onChange }: {
         <label className={styles.deliveryChoice} key={option.id}>
           <input type="radio" name="checkout-delivery-service" checked={summary.shipping.id === option.id} onChange={() => onChange(option.id)} />
           <span><strong>{option.label}</strong><small>
-            {option.deliveryMin === option.deliveryMax ? option.deliveryMin : option.deliveryMin + '–' + option.deliveryMax} business days
+            {option.deliveryMin === option.deliveryMax ? option.deliveryMin : option.deliveryMin + '–' + option.deliveryMax} business days after dispatch
             {option.tracked === true ? ' · Tracked' : option.tracked === false ? ' · Untracked' : ''}
           </small></span>
           <span>{option.isFree ? 'Free' : (summary.currencySymbol ?? '€') + option.cost.toFixed(2)}</span>

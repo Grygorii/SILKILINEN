@@ -119,6 +119,11 @@ function buildHtml({ order, isAdmin }) {
   }
               </p>
 
+              ${!isAdmin && Date.now() < Date.parse('2027-01-11T00:00:00Z') ? `
+                <p style="margin:0 0 24px;padding:14px;background:#f0ede8;color:#1a1916;font-size:15px;line-height:1.5;">
+                  We’ll start dispatching orders again on 10 January 2027. Delivery times start at dispatch.
+                </p>` : ''}
+
               <!-- Order number pill -->
               <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:32px;background:#f0ede8;border-radius:2px;">
                 <tr>

@@ -1,3 +1,4 @@
+import DispatchNotice from "@/components/DispatchNotice";
 import SiteHeader from "@/components/SiteHeader";
 import Footer from "@/components/Footer";
 import AddedToCartToast from "@/components/AddedToCartToast";
@@ -27,6 +28,7 @@ export default async function ShopLayout({
       <RouteTracker />
       <SiteHeader messages={messages} />
       <div className="shopContent" data-bar={messages && messages.length > 0 ? 'on' : 'off'}>
+        <DispatchNotice />
         <SiteBreadcrumbs />
         {children}
       </div>
