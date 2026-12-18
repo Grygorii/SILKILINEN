@@ -160,6 +160,74 @@ function Conversation({ thread, onRead, onReply }: {
   </section>;
 }
 
+type Outgoing = { _id: string; recipient?: string; subject: string; occurredAt: string };
+type SentDetail = { event: string; text: string; html: string; from: string };
+
+function SentMessage({ item }: { item: Outgoing }) {
+  const [open, setOpen] = useState(false);
+  const [detail, setDetail] = useState<SentDetail>();
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    api.get<SentDetail>(endpoint + '/outgoing/' + item._id, { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setDetail(result); })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [open, item._id]);
+
+  return <article>
+    <button type="button" className={styles.inboxRow} style={{ width: '100%' }}
+      aria-expanded={open} onClick={() => { setOpen(!open); setFailed(false); }}>
+      <strong>{item.subject}</strong>
+      <span>{item.recipient}</span>
+      <time dateTime={item.occurredAt}>{date(item.occurredAt)}</time>
+      <span>{detail?.event ? 'Resend · ' + detail.event.replaceAll('_', ' ') : 'Accepted by Resend'}</span>
+    </button>
+    {open && <div className={styles.inboxMessage}>
+      {failed ? <p role="alert">Message details unavailable. Close and reopen to retry.</p>
+        : !detail ? <p role="status">Loading message…</p>
+        : <>
+          <p className={styles.muted}>From {detail.from}</p>
+          {detail.text.trim() ? <div className={styles.inboxBody}>{detail.text}</div>
+            : detail.html ? <div className={styles.inboxBody} dangerouslySetInnerHTML={{ __html: sanitizeHtml(detail.html, {
+              allowedTags: ['p', 'br', 'strong', 'em', 'div', 'table', 'tr', 'td', 'li', 'ul'], allowedAttributes: {},
+            }) }} /> : <p>Content unavailable.</p>}
+        </>}
+    </div>}
+  </article>;
+}
+
+function OutgoingMessages() {
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<{ activity: Outgoing[]; pages: number }>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const controller = new AbortController();
+    api.get<{ activity: Outgoing[]; pages: number }>(
+      '/api/admin/emails/activity?days=all&status=sent&excludeReplies=1&page=' + page,
+      { signal: controller.signal },
+    ).then(result => { if (!controller.signal.aborted) setData(result); })
+      .catch(cause => { if (!controller.signal.aborted) setError(errorMessage(cause)); });
+    return () => controller.abort();
+  }, [page]);
+
+  return <>
+    <h3>Outgoing emails</h3>
+    {error ? <p role="alert">{error}</p> : !data ? <p role="status">Loading sent emails…</p> :
+      <div className={styles.inboxList}>
+        {data.activity.map(item => <SentMessage key={item._id} item={item} />)}
+        {!data.activity.length && <p>No outgoing emails recorded.</p>}
+      </div>}
+    {data && data.pages > 1 && <div className={styles.inboxActions}>
+      <button type="button" className={styles.secondary} disabled={page === 1} onClick={() => { setData(undefined); setPage(page - 1); }}>Newer</button>
+      <span>{page} / {data.pages}</span>
+      <button type="button" className={styles.secondary} disabled={page >= data.pages} onClick={() => { setData(undefined); setPage(page + 1); }}>Older</button>
+    </div>}
+  </>;
+}
+
 export default function InboxPanel() {
   const [filter, setFilter] = useState<Filter>('inbox');
   const [revision, setRevision] = useState(0);
@@ -204,12 +272,6 @@ export default function InboxPanel() {
         <a className={styles.textButton} href={resendInbox} target="_blank" rel="noreferrer">Open in Resend</a>
       </div>
     </div>
-    {connectionMissing ? <p className={styles.notice}>Admin inbox access is pending. You can read and reply in Resend.</p> : <>
-      {error && <p role="alert" className={styles.error}>{error}</p>}
-      {inbox && <p className={styles.muted}>
-        {inbox.unread} unread {inbox.unread === 1 ? 'conversation' : 'conversations'}
-        {inbox.lastReceived ? ' · Last received ' + date(inbox.lastReceived) : ''}
-      </p>}
       <nav className={styles.processPicker} aria-label="Inbox folders">
         {(Object.keys(folders) as Filter[]).map(folder => <button key={folder} type="button"
           aria-pressed={folder === filter} onClick={() => {
@@ -217,6 +279,16 @@ export default function InboxPanel() {
             setFilter(folder); setSelected(undefined); setInbox(undefined); refresh();
           }}>{folders[folder]}</button>)}
       </nav>
+    {filter === 'sent' && <>
+      <OutgoingMessages key={revision} />
+      <h3>Conversation replies</h3>
+    </>}
+    {connectionMissing ? <p className={styles.notice}>Admin inbox access is pending. You can read and reply in Resend.</p> : <>
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+      {inbox && filter !== 'sent' && <p className={styles.muted}>
+        {inbox.unread} unread {inbox.unread === 1 ? 'conversation' : 'conversations'}
+        {inbox.lastReceived ? ' · Last received ' + date(inbox.lastReceived) : ''}
+      </p>}
       {loading && <p role="status" className={styles.muted}>Loading conversations…</p>}
       {!!inbox?.entries.length && <div className={styles.inboxGrid}>
         <div className={styles.inboxList} aria-label="Conversations">

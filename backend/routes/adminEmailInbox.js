@@ -5,6 +5,7 @@ const rateLimit = require('express-rate-limit');
 const { requireAuth } = require('../middleware/auth');
 const { trackEmailAttempt } = require('../services/emailDelivery');
 
+const EmailActivity = require('../models/EmailActivity');
 const router = express.Router();
 const mailbox = 'hello@silkilinen.com';
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -138,6 +139,24 @@ router.get('/', async (req, res) => {
   const inbox = await getInbox(true);
   const page = list(await resend('/inboxes/' + inbox.id + '/threads?' + query), thread);
   res.json({ ...page, unread: inbox.unread, lastReceived: inbox.last_received });
+});
+
+// Look up the provider ID from an existing send, never from a client-supplied URL.
+router.get('/outgoing/:activityId', async (req, res) => {
+  if (!/^[a-f0-9]{24}$/i.test(req.params.activityId)) throw new InboxError(404, 'Message not found.');
+  const record = await EmailActivity.findOne({ _id: req.params.activityId, status: 'sent' })
+    .select('providerId key recipient').lean();
+  if (!record?.recipient || !uuid.test(record.providerId || '')) {
+    throw new InboxError(404, 'This message is no longer available.');
+  }
+  const email = await resend('/emails/' + record.providerId);
+  const hidden = ['magic-link', 'basket-saved'].includes(record.key);
+  res.json({
+    event: string(email.last_event, 50),
+    text: hidden ? 'Private sign-in or basket link hidden.' : email.text || '',
+    html: hidden || email.text?.trim() ? '' : email.html || '',
+    from: string(email.from),
+  });
 });
 
 router.get('/:threadId', async (req, res) => {

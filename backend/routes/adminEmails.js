@@ -79,6 +79,7 @@ router.get('/activity', async (req, res) => {
   if (typeof key === 'string' && /^[a-z0-9-]{1,70}$/.test(key)) filter.key = key;
   if (['sent', 'failed', 'scheduled', 'cancelled'].includes(status)) filter.status = status;
   if (typeof recipient === 'string' && recipient.trim() && recipient.length <= 254) filter.recipient = recipient.trim().toLowerCase();
+  if (req.query.excludeReplies === '1') filter.key = { $ne: 'inbox-reply' };
   const [activity, total] = await Promise.all([
     EmailActivity.find(filter).select('key process recipient subject status occurredAt dueAt providerId failure')
       .sort(status === 'scheduled' ? { dueAt: 1, _id: 1 } : { occurredAt: -1, _id: -1 })
