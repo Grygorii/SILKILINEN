@@ -11,6 +11,7 @@ import { basketCopy } from '@/lib/basketCopy';
 import { getDictionary } from '@/lib/dictionaries';
 import type { PageLocale } from '@/lib/i18n';
 import UKShipBadge from './UKShipBadge';
+import HolidayDispatchNotice from './HolidayDispatchNotice';
 import styles from './CartPanel.module.css';
 
 type Props = {
@@ -144,6 +145,7 @@ export default function BasketDelivery({ locale, active, children, actions }: Pr
         <div className={styles.totalRowFinal} aria-live="polite" aria-busy={!failed && !quote}>
           <span>{labels.total}</span><span>{quote ? amount(quote.total) : '—'}</span>
         </div>
+        <HolidayDispatchNotice locale={locale} />
         {actions}
       </div>
     </>

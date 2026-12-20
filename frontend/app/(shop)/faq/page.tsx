@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import styles from './page.module.css';
 import { getSiteSettings } from '@/lib/settings';
 import { SITE } from '@/lib/i18n';
+import { HOLIDAY_DISPATCH_ACTIVE, holidayDispatchCopy } from '@/lib/holidayDispatch';
+import HolidayDispatchNotice from '@/components/HolidayDispatchNotice';
 
 export const metadata: Metadata = {
   title: 'FAQ',
@@ -78,11 +80,14 @@ export default async function FaqPage() {
       <div className={styles.inner}>
         <p className={styles.eyebrow}>Support</p>
         <h1 className={styles.title}>Frequently asked questions</h1>
+        <HolidayDispatchNotice />
         <div className={styles.list}>
           {faqs.map(({ q, a }) => (
             <details key={q} className={styles.item}>
               <summary className={styles.question}>{q}</summary>
-              <p className={styles.answer}>{a}</p>
+              <p className={styles.answer}>{HOLIDAY_DISPATCH_ACTIVE && /within 1[–-]2 business days of payment/i.test(a)
+                ? holidayDispatchCopy.en.message
+                : a}</p>
             </details>
           ))}
         </div>

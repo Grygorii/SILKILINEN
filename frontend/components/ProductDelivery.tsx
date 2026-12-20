@@ -1,5 +1,6 @@
 import type { PageLocale } from '@/lib/i18n-server';
 import { DISPATCH_DAYS, RETURN_DAYS } from '@/lib/shippingSchema';
+import { HOLIDAY_DISPATCH_ACTIVE, holidayDispatchCopy } from '@/lib/holidayDispatch';
 
 const dispatch = `${DISPATCH_DAYS.min}–${DISPATCH_DAYS.max}`;
 const copy = {
@@ -39,7 +40,7 @@ export default function ProductDelivery({ locale }: { locale: PageLocale }) {
   const labels = copy[locale];
   return (
     <div style={{ display: 'grid', gap: 8 }}>
-      <p style={{ margin: 0 }}>{labels.delivery} <a href="/shipping" style={{ textDecoration: 'underline' }}>{labels.shippingLink}</a></p>
+      <p style={{ margin: 0 }}>{HOLIDAY_DISPATCH_ACTIVE ? holidayDispatchCopy[locale].message : labels.delivery} <a href="/shipping" style={{ textDecoration: 'underline' }}>{labels.shippingLink}</a></p>
       <p style={{ margin: 0 }}>{labels.returns} <a href="/returns" style={{ textDecoration: 'underline' }}>{labels.returnsLink}</a></p>
     </div>
   );
