@@ -57,7 +57,9 @@ describe('storefront control contracts', () => {
     const cart = read('components/CartPanel.tsx');
     const quickAddCss = read('components/QuickAddSheet.module.css');
 
-    expect(sticky).toContain('if (colours.length <= 1 && sizes.length <= 1)');
+    expect(sticky).toContain('if (colours.length <= 1 && sizes.length <= 1 && !needsColour && !needsSize)');
+    expect(sticky).toContain('if (maxQty <= 0) return;');
+    expect(sticky).toContain('quantity: Math.min(qty, maxQty)');
     expect(stickyCss).toContain('bottom: var(--cookie-bar-h, 0px);');
     expect(stickyCss).toContain('bottom: calc(var(--sticky-buy-h, 0px) + var(--cookie-bar-h, 0px));');
     expect(cartCss).toContain('z-index: 10001;');
