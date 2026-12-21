@@ -6,13 +6,18 @@ import { isExcludedFromAnalytics } from './analyticsExclude';
 declare global {
   interface Window {
     gtag?: (...args: unknown[]) => void;
+    silkilinenPendingGaEvents?: Array<[string, Record<string, unknown>]>;
     clarity?: (...args: unknown[]) => void;
   }
 }
 
 function gtagFire(event: string, params: Record<string, unknown>) {
-  if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
+  if (typeof window === 'undefined') return;
+  if (typeof window.gtag === 'function') {
     window.gtag('event', event, params);
+  } else {
+    // Analytics effects may run before the consented GA init script.
+    (window.silkilinenPendingGaEvents ??= []).push([event, params]);
   }
 }
 
