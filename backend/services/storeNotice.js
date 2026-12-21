@@ -19,7 +19,7 @@ const DEFAULT_NOTICE = {
     it: 'Spediremo gli ordini dal 10 gennaio 2027. I tempi di consegna decorrono dalla spedizione.',
     es: 'Enviaremos los pedidos a partir del 10 de enero de 2027. Los plazos de entrega cuentan desde el envío.',
   },
-  placements: { allPages: true, product: true, checkout: true, cart: true },
+  placements: { allPages: true, product: true, checkout: true, cart: true, email: true },
 };
 
 function irelandDate(now = new Date()) {
@@ -51,6 +51,10 @@ function validateNotice(input) {
     if (typeof input.placements?.[key] !== 'boolean') throw new Error('Invalid display location.');
     placements[key] = input.placements[key];
   }
+  // Old records predate the email option. Preserve only the existing holiday
+  // dispatch notice; unrelated announcements require explicit email opt-in.
+  if (input.placements?.email !== undefined && typeof input.placements.email !== 'boolean') throw new Error('Invalid email display location.');
+  placements.email = input.placements?.email ?? (messages.en === DEFAULT_NOTICE.messages.en && (placements.allPages || placements.checkout));
   if (enabled && !Object.values(placements).some(Boolean)) throw new Error('Choose at least one display location.');
   return { enabled, startDate, endDate, messages, placements };
 }
@@ -85,4 +89,9 @@ async function saveNotice(input) {
   return notice;
 }
 
-module.exports = { DEFAULT_NOTICE, validateNotice, activeNotice, irelandDate, getNotice, saveNotice };
+function emailNoticeMessage(notice, now = new Date()) {
+  const live = activeNotice(notice, now);
+  return live?.placements.email ? live.messages.en : '';
+}
+
+module.exports = { emailNoticeMessage, DEFAULT_NOTICE, validateNotice, activeNotice, irelandDate, getNotice, saveNotice };
