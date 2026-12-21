@@ -5,13 +5,13 @@ export type StoreNotice = {
   startDate: string;
   endDate: string;
   messages: Record<PageLocale, string>;
-  placements: { allPages: boolean; product: boolean; checkout: boolean; cart: boolean };
+  placements: { allPages: boolean; product: boolean; checkout: boolean; cart: boolean; email?: boolean };
 };
 
 export const EMPTY_NOTICE: StoreNotice = {
   enabled: false, startDate: '', endDate: '',
   messages: { en: '', de: '', fr: '', it: '', es: '' },
-  placements: { allPages: true, product: true, checkout: true, cart: true },
+  placements: { allPages: true, product: true, checkout: true, cart: true, email: false },
 };
 
 const dateFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Dublin', year: 'numeric', month: '2-digit', day: '2-digit' });
