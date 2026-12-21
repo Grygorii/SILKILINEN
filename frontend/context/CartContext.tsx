@@ -102,8 +102,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     // productId is what makes the per-product funnel analysis possible — which
     // pieces people open and never add. Without it those aggregations match
     // nothing and silently return empty.
-    trackAddToCart({ name: item.name, price: item.price, productId: item.productId });
-
     const maxQty = Math.min(item.stock ?? 10, 10);
     const matchFn = (i: CartItem) => {
       if (item.bundleId) return i.bundleId === item.bundleId;
@@ -113,6 +111,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     // Compute event before setState to avoid side effects in updater
     const existing = cart.find(matchFn);
+    const priorQty = existing?.quantity ?? 0;
+    const addedQty = Math.max(0, Math.min(priorQty + item.quantity, maxQty) - priorQty);
+    if (addedQty > 0) trackAddToCart({ name: item.name, price: item.price, productId: item.productId, quantity: addedQty });
     let eventName = 'cartItemAdded';
     let eventDetail = item.name;
     if (existing) {

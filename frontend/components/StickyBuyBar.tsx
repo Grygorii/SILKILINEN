@@ -7,7 +7,7 @@ import { useCart } from '@/context/CartContext';
 import Button from '@/components/ui/Button';
 import QuickAddSheet from './QuickAddSheet';
 import NotifyWhenBack from './NotifyWhenBack';
-import type { VariantLike } from '@/lib/variantStock';
+import { maxOrderable, stockBySize, type VariantLike } from '@/lib/variantStock';
 import Price from './Price';
 import styles from './StickyBuyBar.module.css';
 import { localeFromPathname } from '@/lib/i18n';
@@ -28,7 +28,7 @@ type Props = {
 export default function StickyBuyBar({ productId, productName, price, outOfStock, stock, image, colours, sizes, sizeVariants }: Props) {
   const locale = localeFromPathname(usePathname());
   const copy = getDictionary(locale);
-  const { selectedColour, selectedSize } = useProductSelection();
+  const { selectedColour, selectedSize, qty } = useProductSelection();
   const { addToCart } = useCart();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
@@ -59,8 +59,8 @@ export default function StickyBuyBar({ productId, productName, price, outOfStock
     const cta = document.querySelector('[data-add-to-bag]');
     if (!cta) return;
     const io = new IntersectionObserver(
-      ([entry]) => setCtaVisible(entry.isIntersecting),
-      // A sliver counts as visible; the point is whether she can press it.
+      ([entry]) => setCtaVisible(entry.intersectionRatio >= 0.35),
+      // Keep the mobile CTA reachable when only a sliver of the inline button is visible.
       { threshold: 0.35 },
     );
     io.observe(cta);
@@ -93,20 +93,25 @@ export default function StickyBuyBar({ productId, productName, price, outOfStock
   // arrives in an inbox nobody watches for restocks. The waitlist existed, the
   // API existed, and the mobile CTA — the only CTA a phone shows — still could
   // not reach either. It opens the same form now.
+  const bySize = stockBySize(sizeVariants);
+  const maxQty = maxOrderable(bySize, selectedSize, stock);
+  const unavailable = outOfStock || (colours.length <= 1 && sizes.length <= 1 && !needsSize && maxQty <= 0);
+
   function handleTap() {
     if (outOfStock) {
       setNotifyOpen(v => !v);
       return;
     }
-    if (colours.length <= 1 && sizes.length <= 1) {
+    if (colours.length <= 1 && sizes.length <= 1 && !needsColour && !needsSize) {
+      if (maxQty <= 0) return;
       addToCart({
         productId,
         name: productName,
         price,
         colour: selectedColour,
         size: selectedSize,
-        quantity: 1,
-        stock: stock ?? undefined,
+        quantity: Math.min(qty, maxQty),
+        stock: maxQty,
         image,
       });
       return;
@@ -121,6 +126,9 @@ export default function StickyBuyBar({ productId, productName, price, outOfStock
   let variant: CtaVariant;
   if (outOfStock) {
     label = copy.product.notify;
+    variant = 'secondary';
+  } else if (unavailable) {
+    label = copy.product.soldOut;
     variant = 'secondary';
   } else if (needsColour) {
     label = copy.product.selectColour;
@@ -153,6 +161,7 @@ export default function StickyBuyBar({ productId, productName, price, outOfStock
           <Button
             variant={variant}
             onClick={handleTap}
+            disabled={!outOfStock && unavailable}
             aria-expanded={outOfStock ? notifyOpen : undefined}
           >
             {label}

@@ -1,4 +1,5 @@
 import ProductCard, { type ProductCardData } from './ProductCard';
+import type { PageLocale } from '@/lib/i18n';
 import styles from './CrossSell.module.css';
 
 async function getRelated(id: string): Promise<ProductCardData[]> {
@@ -14,7 +15,7 @@ async function getRelated(id: string): Promise<ProductCardData[]> {
   }
 }
 
-export default async function CrossSell({ productId }: { productId: string }) {
+export default async function CrossSell({ productId, locale = 'en' }: { productId: string; locale?: PageLocale }) {
   const related = await getRelated(productId);
   if (related.length === 0) return null;
 
@@ -23,7 +24,7 @@ export default async function CrossSell({ productId }: { productId: string }) {
       <h2 className={styles.heading}>You might also like</h2>
       <div className={styles.grid}>
         {related.map(p => (
-          <ProductCard key={p._id} product={p} />
+          <ProductCard key={p._id} product={p} locale={locale} />
         ))}
       </div>
     </section>

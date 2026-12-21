@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import ProductCard, { type ProductCardData } from './ProductCard';
+import type { PageLocale } from '@/lib/i18n';
 import styles from './RecentlyViewed.module.css';
 
 type ViewedProduct = {
@@ -25,16 +26,17 @@ export function trackProductView(id: string, name: string, price: number, image?
   } catch { /* ignore */ }
 }
 
-export default function RecentlyViewed({ excludeId }: { excludeId: string }) {
+export default function RecentlyViewed({ excludeId, locale = 'en' }: { excludeId: string; locale?: PageLocale }) {
   const [products, setProducts] = useState<ProductCardData[]>([]);
 
   useEffect(() => {
+    let cancelled = false;
     async function loadAndValidate() {
       try {
         const raw = localStorage.getItem(KEY);
         const all: ViewedProduct[] = raw ? JSON.parse(raw) : [];
         const candidates = all.filter(p => p.id !== excludeId);
-        if (candidates.length === 0) return;
+        if (candidates.length === 0) { if (!cancelled) setProducts([]); return; }
 
         // Re-fetch each product so the card has full data (images, material,
         // createdAt) — localStorage only stored the bare minimum.
@@ -52,25 +54,24 @@ export default function RecentlyViewed({ excludeId }: { excludeId: string }) {
           })
         )).filter((p): p is ProductCardData => p !== null);
 
-        // Write back only valid IDs so future loads skip deleted products
-        const validIds = new Set(validated.map(p => p._id));
-        const fullList: ViewedProduct[] = raw ? JSON.parse(raw) : [];
-        localStorage.setItem(KEY, JSON.stringify(fullList.filter(p => validIds.has(p.id))));
-
-        setProducts(validated);
+        // Do not overwrite the history with a stale async snapshot or drop
+        // the current product from storage; exclude it only from this render.
+        if (!cancelled) setProducts(validated);
       } catch { /* ignore */ }
     }
     loadAndValidate();
+    return () => { cancelled = true; };
   }, [excludeId]);
 
-  if (products.length === 0) return null;
+  const visible = products.filter(p => p._id !== excludeId);
+  if (visible.length === 0) return null;
 
   return (
     <section className={styles.section}>
       <h2 className={styles.heading}>Recently viewed</h2>
       <div className={styles.grid}>
-        {products.map(p => (
-          <ProductCard key={p._id} product={p} />
+        {visible.map(p => (
+          <ProductCard key={p._id} product={p} locale={locale} />
         ))}
       </div>
     </section>

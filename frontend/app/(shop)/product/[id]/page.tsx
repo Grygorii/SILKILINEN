@@ -502,19 +502,15 @@ export default async function ProductPage({ params, searchParams }: {
         </ProductSelectionProvider>
       </main>
 
-      {/* The rating line under the product name links here. */}
+      {/* Preserve the complementary offer, then surface alternatives before
+          the full reviews section. The rating link still jumps to reviews. */}
+      <ShopTheLook product={product} />
+      <CrossSell productId={product._id} locale={locale} />
+      <RecentlyViewed excludeId={product._id} locale={locale} />
+
       <div id="product-reviews">
         <ProductReviews productId={product._id} productName={product.name} />
       </div>
-
-      {/* The look comes BEFORE "you might also like": one is a second piece to
-          add, the other is a set of alternatives to choose between. Showing
-          alternatives first invites the customer off this page before they have
-          been offered the pair. */}
-      <ShopTheLook product={product} />
-
-      <CrossSell productId={id} />
-      <RecentlyViewed excludeId={id} />
     </>
   );
 }
