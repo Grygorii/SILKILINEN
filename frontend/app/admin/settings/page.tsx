@@ -118,6 +118,7 @@ export default function SettingsPage() {
     <AdminLayout active="settings">
       <div className={styles.header}>
         <h2>Settings</h2>
+        <Link href="/admin/settings/store-notice">Store Notices — manage customer announcements</Link>
       </div>
 
       {/* ── Admin users ── */}

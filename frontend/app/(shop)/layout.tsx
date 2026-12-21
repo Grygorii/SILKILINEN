@@ -1,4 +1,4 @@
-import DispatchNotice from "@/components/DispatchNotice";
+import DispatchNotice, { StoreNoticeProvider } from "@/components/DispatchNotice";
 import SiteHeader from "@/components/SiteHeader";
 import Footer from "@/components/Footer";
 import AddedToCartToast from "@/components/AddedToCartToast";
@@ -22,6 +22,7 @@ export default async function ShopLayout({
   const messages = await getBannerMessages();
 
   return (
+    <StoreNoticeProvider>
     <InlineEditProvider>
       {/* Every storefront route is recorded, rather than only the two pages
           someone remembered to add a tracker to. */}
@@ -42,5 +43,6 @@ export default async function ShopLayout({
       <MetaPixel />
       <PinterestTag />
     </InlineEditProvider>
+    </StoreNoticeProvider>
   );
 }
