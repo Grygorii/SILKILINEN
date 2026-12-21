@@ -4,6 +4,7 @@ const User = require('../models/User');
 const { fromAddress, sendTracked } = require('./emailDelivery');
 const { SILK_CARE } = require('./emailCatalog');
 const { sign: signUnsub } = require('../utils/unsubscribeSign');
+const { getNotice, emailNoticeMessage } = require('./storeNotice');
 const { getSiteSettings } = require('./siteSettings');
 const { SITE_URL, siteUrl } = require('../config/site');
 const { SUPPORTED: CURRENCIES } = require('./exchangeRates');
@@ -77,7 +78,7 @@ function formatAddress(addr) {
     .join(', ');
 }
 
-function buildHtml({ order, isAdmin }) {
+function buildHtml({ order, isAdmin, notice = '' }) {
   const id = shortId(order._id);
   const itemsSubtotal = order.subtotal ?? order.items.reduce((s, i) => s + i.price * i.quantity, 0);
   const shippingCost = order.shippingCost || 0;
@@ -119,9 +120,9 @@ function buildHtml({ order, isAdmin }) {
   }
               </p>
 
-              ${!isAdmin && Date.now() < Date.parse('2027-01-11T00:00:00Z') ? `
+              ${!isAdmin && notice ? `
                 <p style="margin:0 0 24px;padding:14px;background:#f0ede8;color:#1a1916;font-size:15px;line-height:1.5;">
-                  We’ll start dispatching orders again on 10 January 2027. Delivery times start at dispatch.
+                  ${esc(notice)}
                 </p>` : ''}
 
               <!-- Order number pill -->
@@ -184,12 +185,12 @@ function buildHtml({ order, isAdmin }) {
 </html>`;
 }
 
-function buildOrderConfirmation(order) {
+function buildOrderConfirmation(order, notice = '') {
   const id = shortId(order._id);
   return {
     to: order.customerEmail,
     subject: `Your SILKILINEN order #${id} is confirmed`,
-    html: buildHtml({ order, isAdmin: false }),
+    html: buildHtml({ order, isAdmin: false, notice }),
   };
 }
 
@@ -1017,7 +1018,12 @@ function orderSender(key, build) {
   return async order => Boolean(await submitBuiltIn(key, build(order), { orderId: order._id }));
 }
 
-const sendOrderConfirmation = orderSender('order-confirmation', buildOrderConfirmation);
+async function sendOrderConfirmation(order) {
+  // A settings outage must never prevent a paid customer's receipt.
+  let notice = '';
+  try { notice = emailNoticeMessage(await getNotice()); } catch { /* send receipt without optional notice */ }
+  return Boolean(await submitBuiltIn('order-confirmation', buildOrderConfirmation(order, notice), { orderId: order._id }));
+}
 const sendProcessingEmail = orderSender('order-processing', buildProcessingEmail);
 const sendShippedEmail = orderSender('order-shipped', buildShippedEmail);
 const sendCancelledEmail = orderSender('order-cancelled', buildCancelledEmail);

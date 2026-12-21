@@ -45,6 +45,7 @@ export default function AnalyticsLoader() {
             function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
             gtag('config', '${GA_ID}');
+            (window.silkilinenPendingGaEvents || []).splice(0).forEach(function(event){gtag('event', event[0], event[1]);});
           `}</Script>
         </>
       )}

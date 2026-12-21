@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const { DEFAULT_NOTICE, validateNotice, activeNotice, irelandDate, getNotice, saveNotice } = require('../services/storeNotice');
+const { DEFAULT_NOTICE, validateNotice, activeNotice, irelandDate, getNotice, saveNotice, emailNoticeMessage } = require('../services/storeNotice');
 const SystemState = require('../models/SystemState');
 
 afterEach(() => vi.restoreAllMocks());
@@ -10,6 +10,15 @@ describe('editable store notice', () => {
   it('migrates the current dispatch notice and preserves every language', () => {
     expect(activeNotice(DEFAULT_NOTICE, new Date('2027-01-10T23:59:59Z'))).toMatchObject({ enabled: true, messages: { en: expect.stringContaining('10 January 2027'), de: expect.any(String) } });
     expect(activeNotice(DEFAULT_NOTICE, new Date('2027-01-11T00:00:00Z'))).toBeNull();
+  });
+  it('includes only opted-in, currently active notices in customer emails', () => {
+    const now = new Date('2027-01-01T12:00:00Z');
+    expect(emailNoticeMessage(DEFAULT_NOTICE, now)).toContain('10 January 2027');
+    expect(emailNoticeMessage({ ...DEFAULT_NOTICE, enabled: false }, now)).toBe('');
+    expect(emailNoticeMessage({ ...DEFAULT_NOTICE, placements: { ...DEFAULT_NOTICE.placements, email: false } }, now)).toBe('');
+    expect(emailNoticeMessage(DEFAULT_NOTICE, new Date('2027-01-11T00:00:00Z'))).toBe('');
+    expect(validateNotice({ ...DEFAULT_NOTICE, placements: { allPages: true, product: true, checkout: true, cart: true } }).placements.email).toBe(true);
+    expect(validateNotice({ ...DEFAULT_NOTICE, messages: { en: 'New collection' }, placements: { allPages: true, product: true, checkout: true, cart: true } }).placements.email).toBe(false);
   });
   it('uses Irish calendar dates even during summer time', () => {
     expect(irelandDate(new Date('2027-07-01T23:05:00Z'))).toBe('2027-07-02');

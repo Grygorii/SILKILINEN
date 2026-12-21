@@ -51,7 +51,7 @@ const FALLBACK_FAQS = [
   },
   {
     q: 'How long does it take to process my order?',
-    a: 'All orders are carefully prepared and dispatched within 1–2 business days of payment. During busy periods (sale events, gifting seasons) this may take a little longer. You will receive a shipping confirmation with tracking as soon as your order leaves us.',
+    a: 'Orders normally dispatch within 1–2 business days of payment. Current dispatch announcements take precedence. You will receive a shipping confirmation with tracking as soon as your order leaves us.',
   },
   {
     q: 'Do you offer gift wrapping?',
@@ -63,13 +63,21 @@ const FALLBACK_FAQS = [
   },
   {
     q: 'Do you have an Etsy shop?',
-    a: 'We do — our Etsy shop is where we first built our customer community. All reviews shown on this site are from verified Etsy purchases. You can now also order directly here for the same quality with faster fulfilment.',
+    a: 'We do — our Etsy shop is where we first built our customer community. Reviews are labelled by source; some are from Etsy and others are submitted directly on this site. You can now also order directly here for the same quality with faster fulfilment.',
   },
   {
     q: 'I have a question not listed here. How can I contact you?',
     a: 'Reach us at hello@silkilinen.com or via the chat button in the bottom-right corner of this page. We aim to respond within one business day.',
   },
 ];
+
+// Stored FAQs may still contain the previous seeded wording. Only revise the
+// known legacy sentences, leaving custom admin answers intact.
+function currentAnswer(answer: string) {
+  return answer
+    .replace('All orders are carefully prepared and dispatched within 1–2 business days of payment. During busy periods (sale events, gifting seasons) this may take a little longer.', 'Orders normally dispatch within 1–2 business days of payment. Current dispatch announcements take precedence.')
+    .replace('All reviews shown on this site are from verified Etsy purchases.', 'Reviews are labelled by source; some are from Etsy and others are submitted directly on this site.');
+}
 
 export default async function FaqPage() {
   const [faqs, { supportEmail }] = await Promise.all([getFaqs(), getSiteSettings()]);
@@ -82,7 +90,7 @@ export default async function FaqPage() {
           {faqs.map(({ q, a }) => (
             <details key={q} className={styles.item}>
               <summary className={styles.question}>{q}</summary>
-              <p className={styles.answer}>{a}</p>
+              <p className={styles.answer}>{currentAnswer(a)}</p>
             </details>
           ))}
         </div>

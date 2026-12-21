@@ -50,7 +50,8 @@ export function hasAnalyticsConsent(storage?: Pick<Storage, 'getItem'>): boolean
 export function clearAnalyticsPersistence(): void {
   if (typeof window === 'undefined') return;
 
-  // Drop any not-yet-loaded Clarity events if the shopper withdraws consent.
+  // Drop any not-yet-loaded GA4 or Clarity events on consent withdrawal.
+  if (Array.isArray(window.silkilinenPendingGaEvents)) window.silkilinenPendingGaEvents.length = 0;
   const clarity = window.clarity as ((...args: unknown[]) => void) & { q?: unknown[][] } | undefined;
   if (Array.isArray(clarity?.q)) clarity.q.length = 0;
 

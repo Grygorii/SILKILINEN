@@ -247,7 +247,7 @@ export default function ProductReviews({ productId, productName }: { productId: 
       )}
 
       {!loading && count === 0 && !open && !submitted && (
-        <p className={styles.empty}>No reviews yet — yours could be the first.</p>
+        <p className={styles.empty}>No reviews yet — yours could be the first. <a href="/reviews">Read customer reviews of Silkilinen</a> (not reviews of this specific product).</p>
       )}
     </section>
   );

@@ -41,8 +41,8 @@ export default async function ShippingPage() {
         <section className={styles.section}>
           <h2>How we ship</h2>
           <p>
-            All orders are carefully prepared and dispatched within {DISPATCH_DAYS.min}–{DISPATCH_DAYS.max} business days of payment
-            confirmation.
+            Orders are normally carefully prepared and dispatched within {DISPATCH_DAYS.min}–{DISPATCH_DAYS.max} business days of payment
+            confirmation. If a current dispatch announcement specifies a delay, that announcement takes precedence.
           </p>
           <p style={{ marginTop: '16px' }}>
             <strong>For UK customers:</strong> We ship across the border from Derry to give
@@ -83,7 +83,7 @@ export default async function ShippingPage() {
             </table>
           </div>)}
           <p className={styles.note}>
-            Delivery times are estimates and may vary during busy periods.
+            Delivery times are estimates from dispatch and may vary during busy periods.
           </p>
           {/* Only when the live rates could not be loaded. Saying so costs one
               quiet line; not saying so means a figure that may be out of date

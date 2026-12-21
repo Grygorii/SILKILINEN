@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { trackAddToCart, trackEvent } from '@/lib/analytics';
+import { trackAddToCart, trackEvent, trackPurchase } from '@/lib/analytics';
 import { clearAnalyticsPersistence, COOKIE_CONSENT_STORAGE_KEY } from '@/lib/analyticsConsent';
 
 const read = (path: string) => readFileSync(path, 'utf8');
@@ -30,6 +30,24 @@ describe('shopping audit regressions', () => {
     expect(clarity).toHaveBeenCalledWith('event', 'add_to_cart');
     expect(trackAddToCart({ name: 'Silk robe', price: 100, quantity: 0 })).toBe(false);
     expect(gtag).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the canonical transaction ID for GA4 purchase deduplication', () => {
+    const { gtag } = browser('accepted');
+    expect(trackPurchase('pi_test123', 168, 'EUR')).toBe(true);
+    expect(gtag).toHaveBeenCalledWith('event', 'purchase', expect.objectContaining({ transaction_id: 'pi_test123', value: 168, currency: 'EUR' }));
+    expect(read('components/PurchaseTracking.tsx')).toContain('sessionStorage.getItem(dedupKey)');
+  });
+
+  it('keeps an early consented purchase for GA initialization and clears it on withdrawal', () => {
+    browser('accepted');
+    delete window.gtag;
+    expect(trackPurchase('pi_test123', 168, 'EUR')).toBe(true);
+    expect(window.silkilinenPendingGaEvents).toEqual([['purchase', { transaction_id: 'pi_test123', value: 168, currency: 'EUR' }]]);
+    const init = read('components/AnalyticsLoader.tsx');
+    expect(init.indexOf("gtag('config'")).toBeLessThan(init.indexOf('silkilinenPendingGaEvents'));
+    clearAnalyticsPersistence();
+    expect(window.silkilinenPendingGaEvents).toEqual([]);
   });
 
   it('does not send conversion events without consent or from inline edit', () => {
