@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { useCart } from '@/context/CartContext';
+import { useCookieConsent } from '@/context/CookieConsentContext';
+import { allowsAnalytics } from '@/lib/analyticsConsent';
 import { useCurrency } from '@/context/CurrencyContext';
 import { trackBeginCheckout, trackEvent } from '@/lib/analytics';
 import { checkoutAnalytics } from '@/lib/checkoutAttribution';
@@ -312,14 +314,15 @@ export default function CheckoutPage() {
   // Fire begin_checkout once when the page loads with items (first-party funnel
   // + GA4). Cart subtotal is the right value here — discounts/shipping aren't
   // known yet at this funnel stage.
+  const { consent, preferences } = useCookieConsent();
+  const analyticsAllowed = allowsAnalytics(consent, preferences);
   const beginCheckoutFired = useRef(false);
   useEffect(() => {
-    if (beginCheckoutFired.current || cart.length === 0) return;
-    beginCheckoutFired.current = true;
+    if (!analyticsAllowed || beginCheckoutFired.current || cart.length === 0) return;
     const value = cart.reduce((s, i) => s + i.price * i.quantity, 0);
     const count = cart.reduce((s, i) => s + i.quantity, 0);
-    trackBeginCheckout(value, count);
-  }, [cart]);
+    beginCheckoutFired.current = trackBeginCheckout(value, count);
+  }, [cart, analyticsAllowed]);
 
   // Bumped every time the signed-in customer identity changes so the
   // Stripe AddressElement (which doesn't update defaultValues after

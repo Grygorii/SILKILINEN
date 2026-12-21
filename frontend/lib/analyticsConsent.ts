@@ -50,6 +50,10 @@ export function hasAnalyticsConsent(storage?: Pick<Storage, 'getItem'>): boolean
 export function clearAnalyticsPersistence(): void {
   if (typeof window === 'undefined') return;
 
+  // Drop any not-yet-loaded Clarity events if the shopper withdraws consent.
+  const clarity = window.clarity as ((...args: unknown[]) => void) & { q?: unknown[][] } | undefined;
+  if (Array.isArray(clarity?.q)) clarity.q.length = 0;
+
   try {
     window.localStorage.removeItem(ANALYTICS_SESSION_STORAGE_KEY);
   } catch { /* Storage can be unavailable in privacy-restricted browsers. */ }

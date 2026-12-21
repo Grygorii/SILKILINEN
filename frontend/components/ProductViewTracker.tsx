@@ -1,16 +1,23 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { trackProductView } from './RecentlyViewed';
 import { trackViewItem } from '@/lib/analytics';
+import { useCookieConsent } from '@/context/CookieConsentContext';
+import { allowsAnalytics } from '@/lib/analyticsConsent';
 
 export default function ProductViewTracker({ id, name, price, image, category }: { id: string; name: string; price: number; image?: string; category?: string }) {
+  const { consent, preferences } = useCookieConsent();
+  const allowed = allowsAnalytics(consent, preferences);
+  const lastTracked = useRef<string | null>(null);
   useEffect(() => {
     trackProductView(id, name, price, image);     // Recently-viewed (localStorage)
-    // Pass the id: the funnel joins view_item to add_to_cart per product to
-    // find the pieces that lose their viewers.
-    trackViewItem({ name, price, category, productId: id }); // Funnel + GA4 view_item
-  }, [id, name, price, image, category]);
+  }, [id, name, price, image]);
+
+  useEffect(() => {
+    if (!allowed || lastTracked.current === id) return;
+    if (trackViewItem({ name, price, category, productId: id })) lastTracked.current = id;
+  }, [allowed, id, name, price, category]);
 
   return null;
 }

@@ -4,6 +4,8 @@ import { useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { confirmationCredentials, confirmationRequest } from '@/lib/purchaseConfirmation';
 import { trackPurchase } from '@/lib/analytics';
+import { useCookieConsent } from '@/context/CookieConsentContext';
+import { allowsAnalytics } from '@/lib/analyticsConsent';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
@@ -18,8 +20,11 @@ const API = process.env.NEXT_PUBLIC_API_URL;
  */
 export default function PurchaseTracking() {
   const params = useSearchParams();
+  const { consent, preferences } = useCookieConsent();
+  const allowed = allowsAnalytics(consent, preferences);
 
   useEffect(() => {
+    if (!allowed) return;
     const credentials = confirmationCredentials(params);
     if (!API || !credentials) return;
     const { paymentIntent } = credentials;
@@ -33,14 +38,14 @@ export default function PurchaseTracking() {
         if (!res.ok) return;
         const json = await res.json();
         if (cancelled || typeof json?.value !== 'number' || !Number.isFinite(json.value) || json.value < 0) return;
-        trackPurchase(json.orderId || paymentIntent, json.value, json.currency);
+        if (!trackPurchase(json.orderId || paymentIntent, json.value, json.currency)) return;
         try { sessionStorage.setItem(dedupKey, '1'); } catch { /* storage blocked */ }
       } catch {
         /* conversion tracking is non-critical — never block the page */
       }
     })();
     return () => { cancelled = true; };
-  }, [params]);
+  }, [params, allowed]);
 
   return null;
 }
