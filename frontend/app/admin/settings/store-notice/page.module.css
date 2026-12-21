@@ -1,0 +1,26 @@
+.page { max-width: 820px; margin: 0 auto; }
+.back { color: var(--admin-ink-muted); font-size: 13px; }
+.heading { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; margin: 12px 0 24px; }
+.heading h1 { font-family: Georgia, serif; font-size: 28px; font-weight: 400; margin: 0 0 8px; }
+.heading p, .hint { color: var(--admin-ink-muted); font-size: 13px; line-height: 1.5; margin: 6px 0; }
+.status { padding: 6px 12px; border: 1px solid var(--admin-line); background: var(--admin-bg); font-size: 13px; }
+.status[data-live="true"] { background: var(--admin-success-soft); color: var(--admin-success); }
+.form { display: grid; gap: 16px; }
+.section { background: var(--admin-surface); border: 1px solid var(--admin-line); padding: 22px; min-width: 0; }
+.section h2 { font: 400 19px Georgia, serif; margin: 0 0 10px; }
+.label { display: block; margin: 12px 0 6px; font-size: 13px; font-weight: 500; }
+.section textarea, .section input[type="date"], .section select { width: 100%; min-width: 0; border: 1px solid var(--admin-line); color: var(--admin-ink); background: var(--admin-bg); font: inherit; font-size: 14px; padding: 10px; box-sizing: border-box; }
+.section textarea { resize: vertical; }
+.check { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; min-height: 44px; font-size: 14px; cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--admin-ink); }
+.translations { margin-top: 14px; }
+.translations summary { cursor: pointer; font-size: 14px; padding: 10px 0; }
+.dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.preview { background: var(--color-line); color: var(--color-ink); text-align: center; padding: 14px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-bottom: 24px; }
+.primary, .secondary { font: inherit; font-size: 14px; min-height: 44px; cursor: pointer; padding: 10px 18px; border: 1px solid var(--admin-line); }
+.primary { background: var(--admin-ink); color: var(--admin-surface); }
+.secondary { background: var(--admin-surface); color: var(--admin-ink); }
+.primary:disabled, .secondary:disabled { opacity: .55; cursor: not-allowed; }
+.error { background: var(--admin-danger-soft); color: var(--admin-danger); padding: 12px; }
+@media (max-width: 520px) { .section { padding: 16px; } .dates { grid-template-columns: 1fr; } }

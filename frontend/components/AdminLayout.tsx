@@ -32,6 +32,7 @@ const NAV: NavEntry[] = [
   { label: 'Customers',  href: '/admin/customers', icon: Users },
   { label: 'Emails',     href: '/admin/emails',    icon: Mail },
   { label: 'Delivery Costs', href: '/admin/settings/shipping', icon: Truck },
+  { label: 'Store Notices', href: '/admin/settings/store-notice', icon: Megaphone },
   { label: 'Reviews',    href: '/admin/reviews',   icon: Star },
   { label: 'Inventory',  href: '/admin/inventory', icon: Boxes },
   // Renamed from "Journeys": auditAgents.js also has a "journeys" agent, which

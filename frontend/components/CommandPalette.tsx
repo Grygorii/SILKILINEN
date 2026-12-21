@@ -30,6 +30,7 @@ const NAV_ITEMS: { label: string; href: string }[] = [
   { label: 'Customers',   href: '/admin/customers' },
   { label: 'Emails',      href: '/admin/emails' },
   { label: 'Delivery Costs', href: '/admin/settings/shipping' },
+  { label: 'Store Notices', href: '/admin/settings/store-notice' },
   { label: 'Reviews',     href: '/admin/reviews' },
   { label: 'Marketing',   href: '/admin/marketing' },
   { label: 'Finance',     href: '/admin/finance' },

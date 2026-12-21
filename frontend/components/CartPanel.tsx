@@ -10,6 +10,7 @@ import { useCurrency } from '@/context/CurrencyContext';
 import ProductImage from './products/ProductImage';
 import Button from './ui/Button';
 import BasketDelivery from './BasketDelivery';
+import DispatchNotice from './DispatchNotice';
 import EmailBasketForm from './EmailBasketForm';
 import styles from './CartPanel.module.css';
 import { localeFromPathname, localeHref } from '@/lib/i18n';
@@ -147,6 +148,8 @@ export default function CartPanel({ isOpen, onClose }: Props) {
             <X size={18} strokeWidth={1.5} />
           </button>
         </div>
+
+        <DispatchNotice placement="cart" />
 
         {cart.length === 0 ? (
           <div className={styles.content}>
