@@ -15,6 +15,7 @@ const LOCATIONS = [
   ['product', 'Product pages'],
   ['checkout', 'Checkout'],
   ['cart', 'Shopping bag drawer'],
+  ['email', 'Customer order confirmation email (English)'],
 ] as const;
 
 export default function StoreNoticePage() {
@@ -118,7 +119,7 @@ export default function StoreNoticePage() {
               <h2>Show notice on</h2>
               {LOCATIONS.map(([key, label]) => {
                 const covered = form.placements.allPages && (key === 'product' || key === 'checkout');
-                return <label key={key} className={styles.check}><input type="checkbox" checked={covered || form.placements[key]} disabled={covered} onChange={e => update('placements', { ...form.placements, [key]: e.target.checked })} /> {label}{covered && <span className={styles.hint}>(included in all pages)</span>}</label>;
+                return <label key={key} className={styles.check}><input type="checkbox" checked={covered || Boolean(form.placements[key])} disabled={covered} onChange={e => update('placements', { ...form.placements, [key]: e.target.checked })} /> {label}{covered && <span className={styles.hint}>(included in all pages)</span>}</label>;
               })}
             </section>
             <section className={styles.section}>
