@@ -7,6 +7,7 @@ import { useCustomer } from '@/context/CustomerContext';
 import { useCurrency } from '@/context/CurrencyContext';
 import { useDeliveryPolicy } from '@/lib/useFreeShipping';
 import { quoteBasket, type BasketQuote } from '@/lib/basketApi';
+import { scheduleBasketQuote } from '@/lib/scheduleBasketQuote';
 import { basketCopy } from '@/lib/basketCopy';
 import { getDictionary } from '@/lib/dictionaries';
 import type { PageLocale } from '@/lib/i18n';
@@ -45,21 +46,11 @@ export default function BasketDelivery({ locale, active, children, actions }: Pr
 
   useEffect(() => {
     if (!active || !country || !cart.length) return;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => {
-      const signal = AbortSignal.any?.([controller.signal, AbortSignal.timeout(10000)]) ?? controller.signal;
-      void quoteBasket(cart, { country, methodId }, currency, signal)
-        .then(({ orderSummary }) => {
-          if (!controller.signal.aborted) setResult({ key, quote: orderSummary });
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setResult({ key, quote: null });
-        });
-    }, 150);
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
+    return scheduleBasketQuote(
+      signal => quoteBasket(cart, { country, methodId }, currency, signal),
+      ({ orderSummary }) => setResult({ key, quote: orderSummary }),
+      () => setResult({ key, quote: null }),
+    );
   }, [active, cart, country, currency, key, methodId]);
 
   const current = result?.key === key ? result : undefined;
