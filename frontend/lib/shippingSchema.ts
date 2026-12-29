@@ -48,3 +48,27 @@ export function merchantReturnPolicy(policy: PublicDelivery | null) {
     itemDefectReturnFees: 'https://schema.org/FreeReturn',
   };
 }
+
+// Publish the same rates as the shipping table. Google selects the lowest
+// applicable rate, so a threshold adds a free option to the base rate.
+export function shippingServices(policy: PublicDelivery | null) {
+  return (policy?.destinations ?? []).flatMap(({ country, methods }) => {
+    if (!/^[A-Z]{2}$/.test(country)) return [];
+    return methods.flatMap(({ label, cost, freeThreshold }) => {
+      if (!Number.isFinite(cost) || cost < 0) return [];
+      const condition = (value: number, minValue?: number) => ({
+        '@type': 'ShippingConditions',
+        shippingDestination: { '@type': 'DefinedRegion', addressCountry: country },
+        shippingRate: { '@type': 'MonetaryAmount', currency: 'EUR', value },
+        ...(minValue === undefined ? {} : {
+          orderValue: { '@type': 'MonetaryAmount', currency: 'EUR', minValue },
+        }),
+      });
+      const shippingConditions = [condition(cost)];
+      if (cost > 0 && freeThreshold !== null && Number.isFinite(freeThreshold) && freeThreshold >= 0) {
+        shippingConditions.push(condition(0, freeThreshold));
+      }
+      return [{ '@type': 'ShippingService', name: `${label} (${country})`, shippingConditions }];
+    });
+  });
+}
