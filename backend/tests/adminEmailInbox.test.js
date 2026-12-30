@@ -49,6 +49,7 @@ describe('Resend customer inbox', () => {
   it('uses a separate server key and restricts reads and replies to the support inbox', async () => {
     vi.stubEnv('RESEND_INBOX_API_KEY', '');
     const history = vi.spyOn(EmailActivity, 'updateOne').mockResolvedValue({});
+    const replies = [];
     const provider = vi.fn(async (url, options) => {
       const target = new URL(url);
       expect(target.origin).toBe('https://api.resend.com');
@@ -73,7 +74,7 @@ describe('Resend customer inbox', () => {
       if (target.pathname === emailsPath + '/' + message) return Response.json(original);
       if (target.pathname === emailsPath + '/' + message + '/reply') {
         expect(options.headers['Idempotency-Key']).toBe('silkilinen-inbox/' + message + '/' + requestId);
-        expect(JSON.parse(options.body)).toEqual({ text: 'Yes, it is.' });
+        replies.push(JSON.parse(options.body));
         return Response.json({ id: sent });
       }
       throw new Error('Unexpected provider path');
@@ -91,7 +92,7 @@ describe('Resend customer inbox', () => {
     expect(list.headers.get('cache-control')).toBe('no-store');
     expect(await list.json()).toMatchObject({ entries: [{ id: thread, subject: 'Availability' }], next: thread, unread: 2 });
     expect(await api('/' + thread).then(result => result.json())).toMatchObject({
-      entries: [{ direction: 'inbound', replyTo: ['reply@example.test'], text: 'Is it in stock?', html: '', attachments: ['order.pdf'] }],
+      entries: [{ direction: 'inbound', subject: 'Availability', replyTo: ['reply@example.test'], text: 'Is it in stock?', html: '', attachments: ['order.pdf'] }],
     });
     expect((await api('/' + thread, { method: 'PATCH', body: { read: true } })).status).toBe(204);
     const replyPath = '/' + thread + '/messages/' + message + '/reply';
@@ -104,6 +105,15 @@ describe('Resend customer inbox', () => {
       key: 'inbox-reply', process: 'Customer inbox', recipient: 'reply@example.test', subject: 'Availability',
       status: 'sent', providerId: sent, occurredAt: expect.any(Date),
     } }, { upsert: true });
+
+    expect(replies).toEqual([{ text: 'Yes, it is.' }]);
+    for (const subject of [' ', 'hello\r\nBcc: other@example.test', 'a'.repeat(2001), null]) {
+      expect((await api(replyPath, { method: 'POST', body: { ...body, subject } })).status).toBe(400);
+    }
+    const custom = { ...body, subject: ' Re: New question ' };
+    expect((await api(replyPath, { method: 'POST', body: custom })).status).toBe(201);
+    expect(replies.slice(1)).toEqual([{ text: 'Yes, it is.', subject: 'Re: New question' }]);
+    expect(history.mock.calls.at(-1)[1].$setOnInsert.subject).toBe('Re: New question');
   });
 });
 
