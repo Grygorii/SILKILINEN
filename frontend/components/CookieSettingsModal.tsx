@@ -47,7 +47,7 @@ export default function CookieSettingsModal() {
           />
           <Category
             name="Marketing cookies"
-            description="Used to show relevant ads on other sites you visit."
+            description="Allow the Meta Pixel to measure shopping activity and show relevant ads on Facebook and Instagram."
             checked={marketing}
             onChange={() => setMarketing(m => !m)}
           />
