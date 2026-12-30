@@ -175,11 +175,8 @@ function buildItem(
 
   // Up to 10 extra images (Google's cap), skipping the main one and anything
   // in a format Merchant can't ingest.
-  const mainImage = feedImage(opts.imageLink);
-  const extras = (p.images || [])
-    .map(i => feedImage(i.url || ''))
-    .filter((u): u is string => Boolean(u) && u !== mainImage)
-    .slice(0, 10);
+  const urls = [opts.imageLink, ...(p.images || []).map(i => i.url || ''), p.image || ''];
+  const [mainImage, ...extras] = Array.from(new Set(urls.map(feedImage).filter(Boolean))).slice(0, 11);
 
   const lines = [
     `      <g:id>${xml(opts.id)}</g:id>`,

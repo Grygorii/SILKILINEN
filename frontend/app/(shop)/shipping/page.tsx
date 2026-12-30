@@ -1,8 +1,9 @@
+import { safeJsonLd } from '@/lib/safeJsonLd';
 import styles from './page.module.css';
 import { SITE } from '@/lib/i18n';
 import { FALLBACK_TIERS } from '@/lib/shippingFallback';
 import { deliveryCountryName, type PublicDelivery, type PublicDeliveryMethod } from '@/lib/deliveryCountries';
-import { DISPATCH_DAYS, getShippingPolicy } from '@/lib/shippingSchema';
+import { DISPATCH_DAYS, getShippingPolicy, shippingServices } from '@/lib/shippingSchema';
 
 export const metadata = {
   alternates: { canonical: `${SITE}/shipping` },
@@ -30,8 +31,19 @@ function rateRows(policy: PublicDelivery | null): RateRow[] {
 export default async function ShippingPage() {
   const policy = await getShippingPolicy();
   const rows = rateRows(policy);
+  const services = shippingServices(policy);
   return (
     <main className={styles.page}>
+      {services.length > 0 && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd({
+          '@context': 'https://schema.org',
+          '@type': 'OnlineStore',
+          '@id': `${SITE}/#store`,
+          name: 'Silkilinen',
+          url: SITE,
+          hasShippingService: services,
+        }) }} />
+      )}
       <div className={styles.inner}>
         <header className={styles.header}>
           <h1>Shipping</h1>

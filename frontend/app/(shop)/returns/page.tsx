@@ -1,3 +1,5 @@
+import { safeJsonLd } from '@/lib/safeJsonLd';
+import { getShippingPolicy, merchantReturnPolicy } from '@/lib/shippingSchema';
 import styles from '../legal.module.css';
 import { SITE } from '@/lib/i18n';
 
@@ -7,9 +9,20 @@ export const metadata = {
   description: 'Contact Silkilinen within 14 days of delivery to start a return. Return postage is paid by the customer unless an item is faulty, damaged or incorrect.',
 };
 
-export default function ReturnsPage() {
+export default async function ReturnsPage() {
+  const policy = await getShippingPolicy();
   return (
     <main className={styles.page}>
+      {policy?.destinations.some(d => /^[A-Z]{2}$/.test(d.country)) && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd({
+          '@context': 'https://schema.org',
+          '@type': 'OnlineStore',
+          '@id': `${SITE}/#store`,
+          name: 'Silkilinen',
+          url: SITE,
+          hasMerchantReturnPolicy: merchantReturnPolicy(policy),
+        }) }} />
+      )}
       <div className={styles.inner}>
         <header className={styles.header}>
           <h1>Returns &amp; Refunds</h1>

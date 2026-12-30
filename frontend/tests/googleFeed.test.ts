@@ -31,3 +31,18 @@ describe('Google Merchant product feed', () => {
     expect(xml).toContain('<g:description>Pure mulberry silk robe</g:description>');
   });
 });
+
+it('falls back from unsupported photos and counts distinct gallery images before limiting extras', async () => {
+  vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example');
+  const images = [{ isPrimary: true, url: 'https://example.org/a.heic' },
+    ...Array.from({ length: 13 }, (_, i) => ({ url: `https://example.org/${Math.max(1, i)}.jpg` }))];
+  vi.stubGlobal('fetch', async (url: string) => Response.json(url.endsWith('/api/categories')
+    ? [] : [{ _id: 'robe', name: 'Robe', price: 99, images }]));
+  const { GET } = await import('@/app/feed/google.xml/route');
+  const xml = await (await GET()).text();
+  expect(xml).toContain('<g:image_link>https://example.org/1.jpg</g:image_link>');
+  expect(xml.match(/<g:additional_image_link>/g)).toHaveLength(10);
+  expect(xml).toContain('/11.jpg');
+  expect(xml).not.toContain('/12.jpg');
+  expect(xml).not.toContain('heic');
+});
