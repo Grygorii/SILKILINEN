@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { api } from '@/lib/api';
+import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -102,6 +103,47 @@ function isTabActive(tab: (typeof TABS)[number], pathname: string): boolean {
   return isActive(tab.href, pathname, 'exact' in tab ? tab.exact : false);
 }
 
+function useUnreadMail() {
+  const [unread, setUnread] = useState<number>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let pending: AbortController | undefined;
+    async function refresh() {
+      if (document.hidden || pending) return;
+      const request = new AbortController();
+      pending = request;
+      try {
+        const data = await api.get<{ unread: number }>('/api/admin/email-inbox/summary', { signal: request.signal });
+        if (!request.signal.aborted) {
+          setUnread(data.unread);
+          setFailed(false);
+        }
+      } catch {
+        if (!request.signal.aborted) setFailed(true);
+      } finally {
+        if (pending === request) pending = undefined;
+      }
+    }
+    function sync(event: Event) {
+      pending?.abort();
+      pending = undefined;
+      setUnread((event as CustomEvent<number>).detail);
+      setFailed(false);
+    }
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    window.addEventListener('admin-inbox-count', sync);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      pending?.abort();
+      clearInterval(timer);
+      window.removeEventListener('admin-inbox-count', sync);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  return { unread, failed };
+}
+
 export default function AdminLayout({
   children,
 }: {
@@ -109,6 +151,11 @@ export default function AdminLayout({
   active?: string;
 }) {
   const pathname = usePathname();
+  const { unread, failed } = useUnreadMail();
+  const hasMail = !!unread && unread > 0;
+  const inboxUrl = hasMail ? '/admin/emails?folder=unread' : '/admin/emails?folder=inbox';
+  const label = hasMail ? unread + ' unread email conversation' + (unread === 1 ? '' : 's') : 'Customer inbox';
+  const badge = hasMail && <span className={styles.mailBadge}>{unread > 99 ? '99+' : unread}</span>;
   const [open, setOpen] = useState(false);
 
   return (
@@ -153,6 +200,7 @@ export default function AdminLayout({
                 >
                   <Icon size={15} />
                   {entry.label}
+                  {entry.href === '/admin/emails' && badge}
                 </Link>
               );
             })}
@@ -173,13 +221,20 @@ export default function AdminLayout({
           <Menu size={20} />
         </button>
         <span className={styles.topbarLogo}>SILKILINEN</span>
-        <button className={styles.topbarBtn} aria-label="Notifications">
-          <Bell size={20} />
-        </button>
+        <Link className={styles.topbarBtn} href={inboxUrl} aria-label={label} prefetch={false}>
+          <Bell size={20} />{badge}
+        </Link>
       </header>
 
       {/* Page content */}
       <main className={styles.main}>
+        {pathname === '/admin' && <div role="status">
+          {(hasMail || failed) && <Link href={inboxUrl} className={styles.mailAlert} prefetch={false}>
+            <Mail size={20} aria-hidden />
+            <strong>{failed ? 'Unable to refresh inbox count' : label}</strong>
+            <span>{hasMail ? 'View unread' : 'Open inbox'} →</span>
+          </Link>}
+        </div>}
         {children}
       </main>
 

@@ -87,6 +87,10 @@ describe('Resend customer inbox', () => {
     vi.stubEnv('RESEND_INBOX_API_KEY', 'inbox-key-fixture');
     expect((await api('/?after=invalid')).status).toBe(400);
     expect((await api('/not-a-thread')).status).toBe(404);
+    expect((await api('/summary', { admin: false })).status).toBe(401);
+    const summary = await api('/summary');
+    expect(summary.headers.get('cache-control')).toBe('no-store');
+    expect(await summary.json()).toEqual({ unread: 2 });
     const list = await api('/?filter=unread');
     expect(list.status).toBe(200);
     expect(list.headers.get('cache-control')).toBe('no-store');

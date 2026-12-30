@@ -236,8 +236,8 @@ function OutgoingMessages() {
   </>;
 }
 
-export default function InboxPanel() {
-  const [filter, setFilter] = useState<Filter>('inbox');
+export default function InboxPanel({ initialFolder = 'inbox' }: { initialFolder?: Filter }) {
+  const [filter, setFilter] = useState<Filter>(initialFolder);
   const [revision, setRevision] = useState(0);
   const [cursor, setCursor] = useState<string>();
   const [inbox, setInbox] = useState<Inbox>();
@@ -252,6 +252,7 @@ export default function InboxPanel() {
     if (cursor) query.set('after', cursor);
     api.get<Inbox>(endpoint + '?' + query, { signal: controller.signal }).then(page => {
       if (controller.signal.aborted) return;
+      window.dispatchEvent(new CustomEvent('admin-inbox-count', { detail: page.unread }));
       setInbox(current => cursor && current ? { ...page, entries: merge(current.entries, page.entries) } : page);
       setLoading(false);
     }).catch(cause => {

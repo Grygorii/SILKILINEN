@@ -131,6 +131,13 @@ for (const param of ['threadId', 'messageId']) {
   });
 }
 
+// The dashboard needs only a count, never senders or message content.
+router.get('/summary', async (_req, res) => {
+  const { unread } = await getInbox(true);
+  if (!Number.isSafeInteger(unread) || unread < 0) throw new InboxError(502, 'Inbox count unavailable.');
+  res.json({ unread });
+});
+
 router.get('/', async (req, res) => {
   const { filter = 'inbox', after } = req.query;
   if (!filters.has(filter)) throw new InboxError(400, 'Invalid inbox view.');
