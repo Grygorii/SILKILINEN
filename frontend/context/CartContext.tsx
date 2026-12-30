@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect } from 'react';
+import { metaEvent } from '@/lib/metaPixel';
 import { trackAddToCart, trackRemoveFromCart } from '@/lib/analytics';
 
 // A cart line is either a regular product OR a bundle — never both. Bundle
@@ -114,6 +115,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const priorQty = existing?.quantity ?? 0;
     const addedQty = Math.max(0, Math.min(priorQty + item.quantity, maxQty) - priorQty);
     if (addedQty > 0) trackAddToCart({ name: item.name, price: item.price, productId: item.productId, quantity: addedQty });
+    if (addedQty > 0) metaEvent('AddToCart', {
+      content_ids: [item.productId || item.bundleId].filter(Boolean), content_type: 'product',
+      value: Number((item.price * addedQty).toFixed(2)), currency: 'EUR', num_items: addedQty,
+    });
     let eventName = 'cartItemAdded';
     let eventDetail = item.name;
     if (existing) {

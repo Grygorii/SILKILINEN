@@ -3,6 +3,7 @@
 import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { useCart } from '@/context/CartContext';
 import { useCookieConsent } from '@/context/CookieConsentContext';
+import { marketingAllowed, metaEvent } from '@/lib/metaPixel';
 import { allowsAnalytics } from '@/lib/analyticsConsent';
 import { useCurrency } from '@/context/CurrencyContext';
 import { trackBeginCheckout, trackEvent } from '@/lib/analytics';
@@ -316,6 +317,15 @@ export default function CheckoutPage() {
   // known yet at this funnel stage.
   const { consent, preferences } = useCookieConsent();
   const analyticsAllowed = allowsAnalytics(consent, preferences);
+  const marketing = marketingAllowed(consent, preferences);
+  const metaStarted = useRef(false);
+  useEffect(() => {
+    if (!marketing || metaStarted.current || !cart.length) return;
+    metaStarted.current = metaEvent('InitiateCheckout', {
+      value: Number(cart.reduce((s, i) => s + i.price * i.quantity, 0).toFixed(2)),
+      currency: 'EUR', num_items: cart.reduce((s, i) => s + i.quantity, 0),
+    });
+  }, [cart, marketing]);
   const beginCheckoutFired = useRef(false);
   useEffect(() => {
     if (!analyticsAllowed || beginCheckoutFired.current || cart.length === 0) return;
