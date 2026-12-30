@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowRight, Eye, Mail, Pause, Play, Plus, X } from 'lucide-react';
 import AdminLayout from '@/components/AdminLayout';
 import { api } from '@/lib/api';
@@ -207,9 +208,19 @@ function SendPanel({ template, onSent }: { template: Template; onSent: () => voi
 }
 
 export default function AdminEmailsPage() {
+  return <Suspense fallback={<p>Loading emails…</p>}><EmailRoute /></Suspense>;
+}
+
+function EmailRoute() {
+  const folder = useSearchParams().get('folder');
+  const initialFolder = folder === 'unread' || folder === 'inbox' ? folder : undefined;
+  return <Emails key={initialFolder || 'default'} initialFolder={initialFolder} />;
+}
+
+function Emails({ initialFolder }: { initialFolder?: 'unread' | 'inbox' }) {
   const [summary, setSummary] = useState<Summary>();
   const [rows, setRows] = useState<ActivityPage>();
-  const [view, setView] = useState<'processes' | 'activity' | 'campaigns' | 'inbox'>('processes');
+  const [view, setView] = useState<'processes' | 'activity' | 'campaigns' | 'inbox'>(initialFolder ? 'inbox' : 'processes');
   const [process, setProcess] = useState('');
   const [days, setDays] = useState('30');
   const [key, setKey] = useState('');
@@ -319,7 +330,7 @@ export default function AdminEmailsPage() {
             <button type="button" aria-pressed={view === 'activity'} onClick={() => setView('activity')}>Send history</button>
           </nav>
 
-          {view === 'inbox' && <InboxPanel />}
+          {view === 'inbox' && <InboxPanel initialFolder={initialFolder} />}
           {view === 'campaigns' && <CampaignsPanel onRead={() => setReload(n => n + 1)}
             onActivity={() => { setKey('marketing-campaign'); setPage(1); setView('activity'); }} />}
           {view === 'processes' && <section className={styles.workspace} aria-labelledby="email-process-title">

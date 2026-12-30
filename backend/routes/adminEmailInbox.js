@@ -80,6 +80,7 @@ function message(item) {
   return {
     id: item.id,
     direction: item.direction,
+    subject: string(item.subject, 2000),
     from: string(item.from),
     to: addresses(item.to),
     replyTo: addresses(item.reply_to),
@@ -130,6 +131,13 @@ for (const param of ['threadId', 'messageId']) {
   });
 }
 
+// The dashboard needs only a count, never senders or message content.
+router.get('/summary', async (_req, res) => {
+  const { unread } = await getInbox(true);
+  if (!Number.isSafeInteger(unread) || unread < 0) throw new InboxError(502, 'Inbox count unavailable.');
+  res.json({ unread });
+});
+
 router.get('/', async (req, res) => {
   const { filter = 'inbox', after } = req.query;
   if (!filters.has(filter)) throw new InboxError(400, 'Invalid inbox view.');
@@ -175,6 +183,11 @@ router.patch('/:threadId', async (req, res) => {
 
 router.post('/:threadId/messages/:messageId/reply', replyLimit, async (req, res) => {
   const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+  const requested = req.body?.subject;
+  if (requested !== undefined && (typeof requested !== 'string' || !requested.trim() ||
+      requested.length > 2000 || /[\r\n\0]/.test(requested))) {
+    throw new InboxError(400, 'Enter a single-line subject of up to 2,000 characters.');
+  }
   const requestId = req.body?.requestId;
   if (!text || text.length > 20000 || typeof requestId !== 'string' || !uuid.test(requestId)) {
     throw new InboxError(400, 'Enter a reply of up to 20,000 characters.');
@@ -184,11 +197,11 @@ router.post('/:threadId/messages/:messageId/reply', replyLimit, async (req, res)
   if (original?.direction !== 'inbound') throw new InboxError(409, 'Select a received message to reply to.');
   const replyTo = addresses(original.reply_to)[0] || string(original.from);
   const recipient = (replyTo.match(/<([^<>]+)>\s*$/)?.[1] || replyTo).trim();
-  const subject = string(original.subject, 2000).trim() || 'Inbox reply';
+  const subject = requested?.trim() || string(original.subject, 2000).trim() || 'Inbox reply';
   const sent = await trackEmailAttempt({ key: 'inbox-reply', process: 'Customer inbox', recipient, subject }, async () => {
     const result = await resend(path + '/reply', {
       method: 'POST',
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, subject: requested?.trim() }),
       headers: { 'Idempotency-Key': 'silkilinen-inbox/' + req.params.messageId + '/' + requestId },
     });
     if (!uuid.test(result?.id ?? '')) throw new InboxError(502, 'Resend did not confirm the reply. Retry this same message.');

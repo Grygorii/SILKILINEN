@@ -18,7 +18,7 @@ type Thread = {
   emailCount: number; read: boolean; receivedAt: string;
 };
 type Mail = {
-  id: string; direction: 'inbound' | 'outbound'; from: string; to: string[]; replyTo: string[];
+  id: string; subject?: string; direction: 'inbound' | 'outbound'; from: string; to: string[]; replyTo: string[];
   text: string; html: string; receivedAt: string; attachments: string[];
 };
 type Inbox = Page<Thread> & { unread: number; lastReceived: string | null };
@@ -45,11 +45,12 @@ function Conversation({ thread, onRead, onReply }: {
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [target, setTarget] = useState<Mail>();
+  const [subject, setSubject] = useState('');
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
-  const attempt = useRef<{ text: string; messageId: string; key: string } | null>(null);
+  const attempt = useRef<{ subject: string; text: string; messageId: string; key: string } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -88,16 +89,17 @@ function Conversation({ thread, onRead, onReply }: {
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!target || !draft.trim() || busy) return;
+    if (!target || !subject.trim() || !draft.trim() || busy) return;
+    const title = subject.trim();
     const text = draft.trim();
-    if (attempt.current?.text !== text || attempt.current.messageId !== target.id) {
-      attempt.current = { text, messageId: target.id, key: crypto.randomUUID() };
+    if (attempt.current?.subject !== title || attempt.current.text !== text || attempt.current.messageId !== target.id) {
+      attempt.current = { subject: title, text, messageId: target.id, key: crypto.randomUUID() };
     }
     setBusy(true);
     setError('');
     setFeedback('');
     try {
-      await api.post(path + '/messages/' + target.id + '/reply', { text, requestId: attempt.current.key });
+      await api.post(path + '/messages/' + target.id + '/reply', { subject: title, text, requestId: attempt.current.key });
       attempt.current = null;
       setTarget(undefined);
       setDraft('');
@@ -132,6 +134,8 @@ function Conversation({ thread, onRead, onReply }: {
         <time dateTime={mail.receivedAt}>{date(mail.receivedAt)}</time>
       </header>
       {mail.direction === 'outbound' && <p className={styles.muted}>To {mail.to.join(', ')}</p>}
+      {mail.subject && (mail.direction === 'outbound' || mail.subject !== thread.subject) &&
+        <p className={styles.muted}>Subject: {mail.subject}</p>}
       {mail.text.trim()
         ? <div className={styles.inboxBody}>{mail.text}</div>
         : <div className={styles.inboxBody} dangerouslySetInnerHTML={{ __html: sanitizeHtml(mail.html, {
@@ -141,6 +145,8 @@ function Conversation({ thread, onRead, onReply }: {
       {!!mail.attachments.length && <p className={styles.muted}>Attachments in Resend · {mail.attachments.join(', ')}</p>}
       {mail.direction === 'inbound' && !target && <button type="button" className={styles.textButton} onClick={() => {
         setFeedback('');
+        const original = mail.subject?.trim() || thread.subject.trim();
+        setSubject(!original ? 'Inbox reply' : /^re\s*:/i.test(original) || original.length > 1996 ? original : 'Re: ' + original);
         setTarget(mail);
       }}>Reply</button>}
     </article>)}
@@ -148,13 +154,15 @@ function Conversation({ thread, onRead, onReply }: {
       onClick={() => { setLoading(true); setError(''); setCursor(messages.next ?? undefined); }}>Load newer messages</button>}
     {target && <form className={styles.formFields} onSubmit={send}>
       <p className={styles.muted}>From {mailbox} · To {target.replyTo.length ? target.replyTo.join(', ') : target.from}</p>
+      <label>Subject<input type="text" name="subject" required value={subject} maxLength={2000}
+        disabled={busy} onChange={event => setSubject(event.target.value)} /></label>
       <label>Reply<textarea autoFocus rows={5} required value={draft} maxLength={20000}
         disabled={busy} onChange={event => setDraft(event.target.value)} /></label>
       <div className={styles.inboxActions}>
         <button type="button" className={styles.secondary} disabled={busy} onClick={() => {
           setTarget(undefined); setDraft('');
         }}>Cancel</button>
-        <button className={styles.primary} type="submit" disabled={busy || !draft.trim()}>{busy ? 'Sending…' : 'Send reply'}</button>
+        <button className={styles.primary} type="submit" disabled={busy || !subject.trim() || !draft.trim()}>{busy ? 'Sending…' : 'Send reply'}</button>
       </div>
     </form>}
   </section>;
@@ -228,8 +236,8 @@ function OutgoingMessages() {
   </>;
 }
 
-export default function InboxPanel() {
-  const [filter, setFilter] = useState<Filter>('inbox');
+export default function InboxPanel({ initialFolder = 'inbox' }: { initialFolder?: Filter }) {
+  const [filter, setFilter] = useState<Filter>(initialFolder);
   const [revision, setRevision] = useState(0);
   const [cursor, setCursor] = useState<string>();
   const [inbox, setInbox] = useState<Inbox>();
@@ -244,6 +252,7 @@ export default function InboxPanel() {
     if (cursor) query.set('after', cursor);
     api.get<Inbox>(endpoint + '?' + query, { signal: controller.signal }).then(page => {
       if (controller.signal.aborted) return;
+      window.dispatchEvent(new CustomEvent('admin-inbox-count', { detail: page.unread }));
       setInbox(current => cursor && current ? { ...page, entries: merge(current.entries, page.entries) } : page);
       setLoading(false);
     }).catch(cause => {
