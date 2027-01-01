@@ -3,6 +3,10 @@ import styles from './page.module.css';
 import Image from 'next/image';
 import ReviewsCarousel, { MAX_REVIEWS, type ReviewData } from '@/components/ReviewsCarousel';
 import { curateReviews } from '@/lib/reviewCuration';
+import ProductCard from '@/components/ProductCard';
+import SleepPair from '@/components/SleepPair';
+import { creamPair, pairIds, type Piece } from '@/lib/storefrontEdit';
+import { apiList } from '@/lib/apiFetch';
 import NewArrivals from '@/components/NewArrivals';
 import QualityBand from '@/components/QualityBand';
 import CategoryTiles from '@/components/CategoryTiles';
@@ -92,6 +96,29 @@ async function getReviewSummary(): Promise<{ average: number; count: number }> {
   }
 }
 
+async function SleepEdit() {
+  const pieces = await apiList<Piece>(
+    process.env.NEXT_PUBLIC_API_URL + '/api/products?ids=' + pairIds.join(','),
+    { next: { revalidate: 120 }, timeoutMs: 3500 }
+  );
+  const lines = creamPair(pieces);
+  if (lines.length !== 2) return null;
+  return (
+    <section className={styles.sleepEdit} aria-labelledby="silk-ritual">
+      <div className={styles.sleepCopy}>
+        <h2 id="silk-ritual" className={styles.reviewsTitle}>The silk sleep ritual</h2>
+        <p>A cream silk pillowcase and matching eye mask. Choose a single piece or give them together.</p>
+      </div>
+      <div className={styles.sleepCards}>
+        {lines.map(line => (
+          <ProductCard key={line.productId} product={pieces.find(p => p._id === line.productId)!} />
+        ))}
+      </div>
+      <div className={styles.sleepAction}><SleepPair lines={lines} /></div>
+    </section>
+  );
+}
+
 export default async function Home() {
   const [carouselReviews, summary, cms] = await Promise.all([
     getReviews(),
@@ -153,21 +180,11 @@ export default async function Home() {
         </div>
       </section>
 
-      <NewArrivals />
-
-      {/* International delivery proof follows the first product edit, making
-          worldwide availability clear before the deeper collection browse. */}
-      <ShippingMap />
-
-      {/* Brand/product proof is intentionally one compact section. Shipping,
-          returns and gift wrap remain explicit on product pages and in Help. */}
-      <QualityBand />
-
       <CategoryTiles content={content} />
-
-      {/* One editorial campaign closes the product-discovery sequence; no
-          competing journal or quiz interludes dilute it. */}
+      <NewArrivals />
       <FeaturedCollections />
+      <QualityBand />
+      <SleepEdit />
 
       {withMessage.length > 0 && (
         <section className={styles.reviews}>
@@ -186,6 +203,7 @@ export default async function Home() {
           </div>
         </section>
       )}
+      <ShippingMap />
     </main>
   );
 }

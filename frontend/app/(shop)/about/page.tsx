@@ -42,6 +42,8 @@ export default async function AboutPage() {
         )}
 
         <div className={styles.textBlock}>
+          <h2>Meet Sabreena</h2>
+          <p className={styles.body}>In Donegal, Sabreena designs the collection down to the smallest details. Look closely at the sky blue nightshirt and you’ll see a fine line of white piping travel from the lapel to the cuffs, with a matching edge on the pocket.</p>
           {paragraphs.map((p, i) => (
             <p key={i} className={styles.body}>{p}</p>
           ))}

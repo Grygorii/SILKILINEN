@@ -17,7 +17,7 @@ export default async function SizeGuidePage() {
       <div className={styles.inner}>
         <header className={styles.header}>
           <h1>Size Guide</h1>
-          <p>All measurements are given in centimetres and inches. If you are between sizes, we recommend sizing up.</p>
+          <p>The chart shows body measurements for lettered sizes. For one-size pieces, check the fit notes on the product page or contact us for garment measurements.</p>
         </header>
 
         <section className={styles.section}>

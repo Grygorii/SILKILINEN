@@ -13,6 +13,7 @@ import UKShipBadge from '@/components/UKShipBadge';
 import NotifyWhenBack from './NotifyWhenBack';
 import { maxOrderable, stockBySize, type VariantLike } from '@/lib/variantStock';
 import { detailRows } from '@/lib/productDetails';
+import { usesBodyChart } from '@/lib/storefrontEdit';
 import SizeChartDrawer from './SizeChartDrawer';
 import { OptionPill, OptionPillGroup } from '@/components/ui/OptionPill';
 import { ColourSwatchGroup, type Swatch } from '@/components/ui/ColourSwatch';
@@ -176,11 +177,11 @@ export default function ProductOptions({ colours, colourHexMap, colorName, color
     row.key === 'size'
       ? {
           ...row, label: copy.size,
-          // The chart belongs beside a size the customer cannot change:
-          // "one size" is exactly when she wants to know what one size means.
-          // A drawer, not a new tab — checking a measurement is not a change of
-          // mind about the garment. See SizeChartDrawer.
-          aside: <SizeChartDrawer className={styles.sizeGuideLink} label={copy.sizingChart} />,
+          aside: usesBodyChart(sizes)
+            ? <SizeChartDrawer className={styles.sizeGuideLink} label={copy.sizingChart} />
+            : <Link className={styles.sizeGuideLink} href={localeHref(locale, '/contact')}>
+                {{ en: 'Ask about fit', fr: 'Conseils taille', de: 'Größenberatung', it: 'Chiedi la taglia', es: 'Consultar talla' }[locale]}
+              </Link>,
         }
       : { ...row, label: row.key === 'colour' ? copy.colour : row.label }
   )) as { key: string; label: string; value: string; aside?: React.ReactNode }[];
@@ -247,7 +248,7 @@ export default function ProductOptions({ colours, colourHexMap, colorName, color
         <div className={styles.picker} ref={sizePicker}>
           <div className={styles.sizeRow}>
             <span className={styles.pickerLabel}>{copy.size}</span>
-            <SizeChartDrawer className={styles.sizeGuideLink} label={copy.sizingChart} />
+            {usesBodyChart(sizes) && <SizeChartDrawer className={styles.sizeGuideLink} label={copy.sizingChart} />}
           </div>
           <OptionPillGroup ariaLabel={copy.size}>
             {sizes.map(size => {

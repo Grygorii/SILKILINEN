@@ -233,3 +233,13 @@
 
 /* The Style Finder band moved to components/StyleFinderBand (client) so it
    can own its scroll-reveal ribbon and animated CTA. Styles live there now. */
+
+.sleepEdit {
+  max-width: 960px;
+  margin: clamp(36px, 6vw, 88px) auto;
+  padding: 0 5%;
+  text-align: center;
+}
+.sleepCopy { max-width: 440px; margin: 0 auto 24px; line-height: 1.6; }
+.sleepCards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(10px, 3vw, 32px); }
+.sleepAction { max-width: 340px; margin: 24px auto 0; }
