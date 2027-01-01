@@ -6,13 +6,15 @@ describe('mobile-first storefront refinement', () => {
   it('keeps a concise, product-led homepage hierarchy', () => {
     const home = read('app/(shop)/page.tsx');
     const sections = [
-      '<NewArrivals />',
-      '<ShippingMap />',
-      '<QualityBand />',
       '<CategoryTiles content={content} />',
+      '<NewArrivals />',
       '<FeaturedCollections />',
+      '<QualityBand />',
+      '<SleepEdit />',
       '<ReviewsCarousel reviews={withMessage} />',
+      '<ShippingMap />',
     ];
+    sections.forEach(section => expect(home).toContain(section));
     sections.slice(1).forEach((section, index) => {
       expect(home.indexOf(sections[index])).toBeLessThan(home.indexOf(section));
     });

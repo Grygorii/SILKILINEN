@@ -25,12 +25,12 @@ const PILLARS = [
     body: 'Long-fibre mulberry silk and European linen. Nothing synthetic, nothing blended to cut cost.',
   },
   {
-    label: 'Designed in Ireland',
-    body: 'Every piece is drawn and specified in Donegal — colour, weight, cut and finish decided here.',
+    label: 'Meet Sabreena',
+    body: 'In Donegal, our founder Sabreena draws each design and chooses the fabric, cut and finishing touches.',
   },
   {
     label: 'Weight you can feel',
-    body: 'Silk is sold by momme. Ours is stated on every product page, because a number you can check beats an adjective.',
+    body: 'Momme measures the weight of silk. Compare the light drape of our 19 momme nightshirt with the denser 22 momme pillowcase.',
   },
 ];
 
@@ -47,7 +47,7 @@ export default function QualityBand() {
         ))}
       </ul>
       <p className={styles.more}>
-        <Link href="/silk-standard" className={styles.moreLink}>What makes silk worth it</Link>
+        <Link href="/about" className={styles.moreLink}>Our story</Link> · <Link href="/silk-standard" className={styles.moreLink}>What makes silk worth it</Link>
       </p>
     </section>
   );

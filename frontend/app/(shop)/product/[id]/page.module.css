@@ -269,6 +269,7 @@
    <p> now, with a measure and rhythm that make long copy readable rather than
    a slab — the pacing comes from the writing, not from an animation. */
 .descPara {
+  white-space: pre-line;
   margin: 0 0 var(--s-4);
   line-height: 1.8;
   max-width: 62ch;

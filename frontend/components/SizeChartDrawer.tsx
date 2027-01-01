@@ -83,11 +83,8 @@ export default function SizeChartDrawer({ label = 'Sizing chart', className }: {
                 <SizeChartTable rows={rows} />
               )}
 
-              {/* The one line that answers the question people actually open
-                  this for. It is on the size guide too; here it is the point. */}
               <p className={styles.note}>
-                Between sizes? We recommend sizing up — our robes are cut generously,
-                and silk is more forgiving with room than without it.
+                These are body measurements. Check the fit notes on the product page for the cut of each piece.
               </p>
 
               <p className={styles.note}>

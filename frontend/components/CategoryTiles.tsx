@@ -36,25 +36,20 @@ async function getCategories(): Promise<Category[]> {
  * there was no upload field for the rest, so the section rendered as a wall of
  * empty outlined boxes. A shop should always look like a shop.
  */
-// The homepage shows THREE. Curation is the luxury signal — nine tiles of equal
-// weight read as a directory, not an edit. Which three is controlled by
-// `displayOrder` in Admin → Categories (the API already sorts by it), so the
-// founder re-orders rather than editing code. Everything else stays one click
-// away via the "All categories" link below.
-const HOME_TILE_LIMIT = 3;
-
 export default async function CategoryTiles({ content = {} }: { content?: Content }) {
   const categories = await getCategories();
-  const tiles = categories
-    .filter(c => c.count > 0)
-    .slice(0, HOME_TILE_LIMIT)
+  const available = categories.filter(c => c.count > 0);
+  const featured = ['sleepwear', 'robes', 'home', 'scarves'];
+  const tiles = [...featured.flatMap(slug => available.filter(c => c.slug === slug)),
+    ...available.filter(c => !featured.includes(c.slug))]
+    .slice(0, 4)
     .map(c => {
       const cmsImage = val(content, `category_tile_${c.slug}_image`);
       const image = cmsImage || c.heroImage?.url || c.sampleImage?.url || '';
       const cmsAlt = content[`category_tile_${c.slug}_image`]?.altText;
       return {
         slug: c.slug,
-        label: val(content, `category_tile_${c.slug}_title`, c.label),
+        label: val(content, `category_tile_${c.slug}_title`, c.slug === 'home' ? 'Pillowcases & sleep' : c.label),
         image,
         alt: cmsAlt || c.heroImage?.alt || c.sampleImage?.alt || c.label,
       };

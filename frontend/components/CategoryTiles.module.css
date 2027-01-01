@@ -3,12 +3,9 @@
   padding: 36px 6% 80px;
 }
 
-/* Three curated tiles, given real presence — near-full width, no narrow cap.
-   Desktop: one clean row of three. Phones: a swipeable scroll-snap track with
-   the next tile peeking, matching the house carousel pattern in NewArrivals. */
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
 }
 
@@ -115,35 +112,10 @@
   }
 }
 
-/* ── Phones: a swipeable carousel ───────────────────────────────────────────
-   Stacking three tall portraits makes a very long page; a snap track with the
-   next tile peeking reads as a considered edit and invites the swipe. */
-@media (max-width: 700px) {
-  .section {
-    padding: 28px 0 60px;            /* full-bleed track */
-  }
-  .grid {
-    display: flex;
-    gap: 12px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding-left: 5%;
-    padding: 0 5%;
-    scrollbar-width: none;             /* Firefox */
-    -ms-overflow-style: none;          /* old Edge */
-    -webkit-overflow-scrolling: touch; /* iOS momentum */
-  }
-  .grid::-webkit-scrollbar {
-    display: none;                     /* WebKit */
-  }
-  .tile {
-    flex: 0 0 76%;                     /* the next tile peeks */
-    scroll-snap-align: start;
-    aspect-ratio: 4 / 5;
-  }
-  .more {
-    padding: 0 5%;
-  }
+@media (max-width: 760px) {
+  .section { padding: 20px 5% 32px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tile .label { font-size: 11px; letter-spacing: 1px; padding: 12px 4px; white-space: normal; text-align: center; }
 }
 
 /* Respect reduced-motion: keep the hover, drop the movement. */

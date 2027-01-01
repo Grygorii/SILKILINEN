@@ -3,6 +3,7 @@ import { categoryLabel } from '@/lib/categoryLabel';
 import { apiJson } from '@/lib/apiFetch';
 import { permanentRedirect, notFound } from 'next/navigation';
 import styles from './page.module.css';
+import { fitFromDetails } from '@/lib/storefrontEdit';
 import ProductOptions from '@/components/ProductOptions';
 import StickyBuyBar from '@/components/StickyBuyBar';
 import ProductGallery from '@/components/ProductGallery';
@@ -128,7 +129,7 @@ export async function generateMetadata(
 function toParagraphs(text?: string): string[] {
   return String(text || '')
     .split(/\n\s*\n/)
-    .map(p => p.replace(/\s*\n\s*/g, ' ').trim())
+    .map(p => p.trim())
     .filter(Boolean);
 }
 
@@ -224,6 +225,7 @@ export default async function ProductPage({ params, searchParams }: {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: product.name,
+    ...(product._id ? { productID: String(product._id) } : {}),
     description: product.description || '',
     // Google recommends multiple images for Product rich results — emit the
     // whole gallery, not just the first shot.
@@ -246,7 +248,10 @@ export default async function ProductPage({ params, searchParams }: {
       // GSC merchant-listing audit flagged these two as missing. Both are
       // policy-level (not per-product) so we always emit them.
       shippingDetails: shippingDetails,
-      hasMerchantReturnPolicy: merchantReturnPolicy(shippingPolicy),
+      hasMerchantReturnPolicy: {
+        ...merchantReturnPolicy(shippingPolicy),
+        merchantReturnLink: localeUrl('en', '/returns'),
+      },
     },
     // Per-product aggregateRating + review — emitted only when there are
     // approved reviews linked to this productId. When count===0 the
@@ -382,7 +387,7 @@ export default async function ProductPage({ params, searchParams }: {
               </p>
 
               <ProductOptions
-                fitNote={product.fitNote}
+                fitNote={product.fitNote?.trim() || fitFromDetails(product.description)}
                 sizeVariants={product.variants}
                 colours={product.colours ?? []}
                 // Colour lives in ONE place on this page now — see the block in

@@ -10,6 +10,7 @@ import { OptionPill, OptionPillGroup } from '@/components/ui/OptionPill';
 import { ColourSwatchGroup, type Swatch } from '@/components/ui/ColourSwatch';
 import Price from './Price';
 import { maxOrderable, stockBySize, type VariantLike } from '@/lib/variantStock';
+import { usesBodyChart } from '@/lib/storefrontEdit';
 import SizeChartDrawer from './SizeChartDrawer';
 import styles from './QuickAddSheet.module.css';
 import { localeFromPathname } from '@/lib/i18n';
@@ -120,7 +121,7 @@ export default function QuickAddSheet({
           <div className={styles.section} ref={sizePicker}>
             <div className={styles.rowLabel}>
               <span className={styles.label}>{copy.product.size}</span>
-              <SizeChartDrawer className={styles.sizeGuide} label={copy.product.sizingChart} />
+              {usesBodyChart(sizes) && <SizeChartDrawer className={styles.sizeGuide} label={copy.product.sizingChart} />}
             </div>
             <OptionPillGroup ariaLabel={copy.product.size}>
               {sizes.map(size => {
