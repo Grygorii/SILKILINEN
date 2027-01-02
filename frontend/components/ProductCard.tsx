@@ -130,17 +130,22 @@ export default function ProductCard({ product, showHeart = true, priority = fals
           </button>
         )}
         <ProductImage src={heroUrl} alt={heroAlt} variant="card" loading={priority ? 'eager' : 'lazy'} />
-        { }
+        {/* Keep the decorative second photo off the network on touch and reduced-motion devices. */}
         {hoverUrl && (
-          <img
-            src={cloudinaryUrl(hoverUrl, 400)}
-            srcSet={cloudinarySrcSet(hoverUrl, [200, 300, 400, 600], 'fill')}
-            sizes="(max-width: 600px) 50vw, (max-width: 1200px) 33vw, 25vw"
-            alt=""
-            aria-hidden="true"
-            className={styles.hoverImg}
-            loading="lazy"
-          />
+          <picture style={{ display: 'contents' }}>
+            <source
+              media="(hover: hover) and (prefers-reduced-motion: no-preference)"
+              srcSet={cloudinarySrcSet(hoverUrl, [200, 300, 400, 600], 'fill') || cloudinaryUrl(hoverUrl, 400)}
+              sizes="(max-width: 600px) 50vw, (max-width: 1200px) 33vw, 25vw"
+            />
+            <img
+              src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
+              alt=""
+              aria-hidden="true"
+              className={styles.hoverImg}
+              loading="lazy"
+            />
+          </picture>
         )}
         {/* Silk sheen — a soft diagonal light ripple sweeps across the image on
             hover, evoking the way silk catches the light. pointer-events:none so
